@@ -1,0 +1,11 @@
+projetosd-key*
+.DS_Store
+.gitignore
+.git
+.data
+staticfiles
+venv
+.venv
+__pycache__
+*.pem
+db.sqlite3

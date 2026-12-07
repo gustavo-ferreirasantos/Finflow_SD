@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "projetosd (FinFlow)",
+      "Group": "Servers",
+      "Host": "projetosd_db",
+      "Port": 5432,
+      "MaintenanceDB": "projetosd",
+      "Username": "projetosd",
+      "SSLMode": "prefer"
+    }
+  }
+}
