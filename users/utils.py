@@ -1,4 +1,4 @@
-from .models import Workspace, WorkspaceMember
+from .models import Profile, Workspace, WorkspaceMember
 
 
 def get_active_workspace(request):
@@ -7,7 +7,10 @@ def get_active_workspace(request):
     
     profile = getattr(request.user, 'profile', None)
     if not profile:
-        return None
+        profile, created = Profile.objects.get_or_create(user=request.user)
+        if created:
+            ws = Workspace.objects.create(name="Meu espaço", holder=profile)
+            WorkspaceMember.objects.create(workspace=ws, profile=profile, role="T")
     
     workspace_id = request.session.get('active_workspace_id')
 
