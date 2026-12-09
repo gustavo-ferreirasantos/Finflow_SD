@@ -30,7 +30,7 @@ class TransactionForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
         self.fields["category"].queryset = Category.objects.filter(workspace=workspace)
-        self.fields["responsible"].queryset = Profile.objects.filter(workspacemember__workspace=workspace).distinct()
+        self.fields["responsible"].queryset = Profile.objects.filter(memberships__workspace=workspace).distinct()
         self._apply_bootstrap_classes()
 
 
