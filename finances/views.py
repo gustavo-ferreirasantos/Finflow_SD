@@ -255,10 +255,6 @@ class CategoryDeleteView(WorkspaceMixin, DeleteView):
         return response
 
 
-# ==============================================================================
-# PESSOA 4 — Dashboard Analítico, Simulador Público (50/30/20) e Cotações API
-# ==============================================================================
-
 # Dashboard principal do espaço financeiro ativo
 class DashboardView(WorkspaceMixin, TemplateView):
     template_name = "finances/dashboard.html"
@@ -268,8 +264,6 @@ class DashboardView(WorkspaceMixin, TemplateView):
         ws = self.workspace
         hoje = date.today()
 
-        # 1. Patrimônio Líquido / Saldo Consolidado
-        # Soma os saldos iniciais de todas as contas + todas as receitas - todas as despesas
         saldo_inicial_contas = (
             Account.objects.filter(workspace=ws).aggregate(total=Sum("initial_balance"))["total"]
             or Decimal("0.00")
@@ -284,7 +278,6 @@ class DashboardView(WorkspaceMixin, TemplateView):
         )
         patrimonio_liquido = saldo_inicial_contas + total_receitas_geral - total_despesas_geral
 
-        # 2. Resultados do Mês Atual
         transacoes_mes = Transaction.objects.filter(
             account__workspace=ws,
             date__year=hoje.year,
@@ -300,14 +293,12 @@ class DashboardView(WorkspaceMixin, TemplateView):
         )
         saldo_mes = receitas_mes - despesas_mes
 
-        # 3. Últimas transações cadastradas no espaço
         ultimas_transacoes = (
             Transaction.objects.filter(account__workspace=ws)
             .select_related("account", "category")
             .order_by("-date", "-id")[:6]
         )
 
-        # 4. Orçamentos com cálculo de consumo e alerta (Normal / Atenção / Estourado)
         orcamentos_qs = Budget.objects.filter(workspace=ws).select_related("category")[:6]
         orcamentos_resumo = []
         for orc in orcamentos_qs:
@@ -344,14 +335,12 @@ class DashboardView(WorkspaceMixin, TemplateView):
                 "cor": cor_badge,
             })
 
-        # 5. Próximos vencimentos de transações recorrentes
         recorrentes = (
             RecurringTransaction.objects.filter(workspace=ws)
             .select_related("account", "category")
             .order_by("due_day")[:6]
         )
 
-        # 6. Progresso das metas financeiras ativas
         metas_qs = FinancialGoal.objects.filter(workspace=ws).order_by("deadline")[:5]
         metas_resumo = []
         for meta in metas_qs:
@@ -384,7 +373,7 @@ class DashboardView(WorkspaceMixin, TemplateView):
         return context
 
 
-# Simulador Público 50/30/20 (acessível sem login)
+# Simulador Público 50/30/20
 class SimulatorView(TemplateView):
     template_name = "finances/simulator.html"
 
@@ -404,23 +393,19 @@ class SimulatorView(TemplateView):
             lazer = form.cleaned_data["leisure_expense"]
             outros = form.cleaned_data["other_expenses"]
 
-            # Agrupamento pela regra 50/30/20
             necessidades = moradia + alimentacao + transporte
             desejos = lazer + outros
             total_gastos = necessidades + desejos
             poupanca_restante = renda - total_gastos
 
-            # Valores ideais recomendados para a renda informada
             ideal_necessidades = renda * Decimal("0.50")
             ideal_desejos = renda * Decimal("0.30")
             ideal_poupanca = renda * Decimal("0.20")
 
-            # Percentuais reais sobre a renda líquida
             perc_necessidades = round((necessidades / renda) * Decimal("100"), 1)
             perc_desejos = round((desejos / renda) * Decimal("100"), 1)
             perc_poupanca = round((poupanca_restante / renda) * Decimal("100"), 1)
 
-            # Geração de alertas e dicas de acordo com o diagnóstico
             alertas = []
             superendividado = total_gastos > renda
 
@@ -493,7 +478,7 @@ class SimulatorView(TemplateView):
         return render(request, self.template_name, {"form": form, "resultado": resultado})
 
 
-# Consulta de Cotações em Tempo Real via AwesomeAPI com Fallback Seguro
+# Consulta de Cotações em Tempo Real via AwesomeAPI 
 class CurrencyQuoteView(TemplateView):
     template_name = "finances/currency_quotes.html"
     API_URL = "https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,BTC-BRL"
@@ -502,7 +487,6 @@ class CurrencyQuoteView(TemplateView):
         context = super().get_context_data(**kwargs)
         usando_fallback = False
 
-        # Dados de fallback caso a máquina esteja sem internet ou a API retorne erro
         dados_padrao = {
             "USDBRL": {
                 "code": "USD",

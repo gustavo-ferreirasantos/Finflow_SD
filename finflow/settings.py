@@ -1,12 +1,3 @@
-"""
-Django settings for finflow project (projetosd_docker_2026 / Cloud ready).
-
-Variáveis de ambiente lidas (vêm de .env -> docker-compose.yml -> container web):
-  IS_PRODUCTION, DEBUG, DOMAIN_NAME, PG_APP_USER, PG_APP_PASSWORD_FILE,
-  SECRET_KEY_FILE, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD_FILE, DEFAULT_FROM_EMAIL
-Opcionais: ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, PG_HOST, PG_DB, USE_SQLITE, EMAIL_HOST, EMAIL_PORT
-"""
-
 import os
 from pathlib import Path
 
@@ -22,7 +13,6 @@ def env_list(name, default=""):
 
 
 def read_secret(env_var, default=""):
-    """Lê um Docker secret (arquivo em /run/secrets/...) apontado por uma variável *_FILE."""
     path = os.environ.get(env_var)
     if path and os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
@@ -31,7 +21,6 @@ def read_secret(env_var, default=""):
 
 
 IS_PRODUCTION = env_bool("IS_PRODUCTION", "0")
-# Em produção o DEBUG é sempre desligado, mesmo que o .env diga o contrário.
 DEBUG = env_bool("DEBUG", "1") and not IS_PRODUCTION
 
 SECRET_KEY = read_secret(
@@ -39,8 +28,6 @@ SECRET_KEY = read_secret(
     "django-insecure-449p6n6y3_f-orcl!s6*+wtidi4m3k&lq5%j%+*s0o7@@f6c^(",
 )
 
-# --- Hosts / HTTPS atrás do proxy Nginx --------------------------------------
-# DOMAIN_NAME vem do .env (projetosd.local em dev, finflow.online em produção)
 DOMAIN_NAME = os.getenv("DOMAIN_NAME", "projetosd.local")
 ALLOWED_HOSTS = env_list(
     "ALLOWED_HOSTS",
@@ -50,7 +37,7 @@ CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS",
     f"https://{DOMAIN_NAME},https://www.{DOMAIN_NAME}",
 )
-# O Nginx termina o TLS e repassa X-Forwarded-Proto / X-Forwarded-Host
+
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 
@@ -61,7 +48,6 @@ if IS_PRODUCTION:
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
 
 
-# --- Application definition ---------------------------------------------------
 INSTALLED_APPS = [
     'jazzmin',                      # Interface aprimorada para o dashboard de admin
 
@@ -110,8 +96,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'finflow.wsgi.application'
 
 
-# --- Database -----------------------------------------------------------------
-# Docker/Cloud: PostgreSQL (container projetosd_db). USE_SQLITE=1 mantém o modo local antigo.
 
 DATABASES = {
     'default': {
@@ -126,7 +110,7 @@ DATABASES = {
 }
 
 
-# --- Password validation --------------------------------------------------------
+#Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -135,14 +119,14 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# --- Internationalization ---------------------------------------------------------
+# Internationalization 
 LANGUAGE_CODE = 'pt-br'
 TIME_ZONE = 'America/Sao_Paulo'
 USE_I18N = True
 USE_TZ = True
 
 
-# --- Static files -----------------------------------------------------------------
+# Static files
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 WHITENOISE_USE_FINDERS = DEBUG
@@ -160,15 +144,13 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
-# --- Autenticação -------------------------------------------------------------------
+# Autenticação 
 LOGIN_REDIRECT_URL = 'finances:dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 LOGIN_URL = 'login'
 
 
-# --- E-mail (recuperação de senha, convites, alertas de orçamento) -------------------
-# Dev: os e-mails aparecem no log (docker compose logs -f web).
-# Prod: SMTP real quando EMAIL_HOST_USER e a senha (secret email_pass) estiverem preenchidos.
+# E-mail (recuperação de senha, convites, alertas de orçamento)
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = read_secret("EMAIL_HOST_PASSWORD_FILE", os.getenv("EMAIL_HOST_PASSWORD", ""))
 if IS_PRODUCTION and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
