@@ -3,9 +3,9 @@
 {% block title %}FinFlow — Gestão Financeira Minimalista{% endblock %}
 
 {% block content %}
-<!-- Hero Minimalista -->
+<!-- Hero Minimalista sem botões duplicados -->
 <section class="py-4 py-md-5 text-center">
-  <div class="mx-auto" style="max-width: 680px;">
+  <div class="mx-auto" style="max-width: 740px;">
     {% if user.is_authenticated %}
       <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white border mb-4 small text-secondary">
         <span class="rounded-circle bg-success d-inline-block" style="width: 7px; height: 7px;"></span>
@@ -22,51 +22,27 @@
       Controle financeiro simples, colaborativo e sem ruído.
     </h1>
 
-    <p class="fs-6 text-muted mb-4 lh-base">
-      Gerencie transações, contas bancárias, categorias e orçamentos em múltiplos espaços financeiros com sua família ou equipe.
+    <p class="fs-6 text-muted mb-3 lh-base">
+      O <strong>FinFlow</strong> foi criado para ajudar pessoas, famílias e pequenas equipes a acompanharem o dinheiro do dia a dia com clareza, sem depender de planilhas difíceis de manter.
     </p>
 
-    {% if user.is_authenticated %}
-      <!-- Direcionamentos Principais (Usuário Autenticado) -->
-      <div class="d-flex justify-content-center gap-2 gap-sm-3 flex-wrap">
-        <a href="{% url 'finances:transaction_list' %}" class="btn btn-ff-primary px-4 py-2">
-          <i class="bi bi-arrow-left-right me-1"></i> Ver Transações
-        </a>
-        <a href="{% url 'users:workspace_list' %}" class="btn btn-ff-ghost px-4 py-2">
-          <i class="bi bi-briefcase me-1"></i> Meus Espaços
-        </a>
-        <a href="{% url 'finances:account_list' %}" class="btn btn-ff-ghost px-4 py-2">
-          <i class="bi bi-bank me-1"></i> Contas Bancárias
-        </a>
-      </div>
-    {% else %}
-      <!-- Direcionamentos Principais (Visitante) -->
-      <div class="d-flex justify-content-center gap-2 gap-sm-3 flex-wrap">
-        <a href="{% url 'users:register' %}" class="btn btn-ff-primary px-4 py-2">
-          Criar Conta Grátis
-        </a>
-        <a href="{% url 'login' %}" class="btn btn-ff-ghost px-4 py-2">
-          Acessar Minha Conta
-        </a>
-        <a href="{% url 'finances:simulator' %}" class="btn btn-ff-ghost px-4 py-2">
-          <i class="bi bi-calculator me-1"></i> Simulador 50/30/20
-        </a>
-      </div>
-    {% endif %}
+    <p class="text-muted small mb-0 lh-base mx-auto" style="max-width: 660px;">
+      Em vez de misturar tudo em um único lugar, você organiza suas finanças em <strong>espaços financeiros (workspaces)</strong> independentes, registra entradas e saídas por conta e categoria, acompanha orçamentos e metas e pode usar ferramentas rápidas como o <strong>Simulador 50/30/20</strong> e as <strong>Cotações</strong> direto pela barra superior.
+    </p>
   </div>
 </section>
 
 <!-- Pilares do Sistema (Grid Limpo 3 Colunas) -->
-<section class="mt-4 pt-4 border-top">
+<section class="mt-3 pt-4 border-top">
   <div class="row g-4">
     <div class="col-12 col-md-4">
       <div class="ff-card h-100 p-4">
         <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-light text-dark mb-3" style="width: 40px; height: 40px;">
           <i class="bi bi-layers fs-5"></i>
         </div>
-        <h2 class="h6 fw-bold mb-2">Multi-Workspace</h2>
+        <h2 class="h6 fw-bold mb-2">Espaços Financeiros (Workspaces)</h2>
         <p class="text-muted small mb-0 lh-relaxed">
-          Separe finanças pessoais, familiares ou empresariais em ambientes isolados e convide membros por e-mail.
+          Mantenha separado o orçamento pessoal, o das despesas da casa ou o de um projeto em equipe. Cada espaço tem seus próprios dados e permite convidar participantes por e-mail.
         </p>
       </div>
     </div>
@@ -76,9 +52,9 @@
         <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-light text-success mb-3" style="width: 40px; height: 40px;">
           <i class="bi bi-arrow-left-right fs-5"></i>
         </div>
-        <h2 class="h6 fw-bold mb-2">Extrato & Categorias</h2>
+        <h2 class="h6 fw-bold mb-2">Transações, Contas e Categorias</h2>
         <p class="text-muted small mb-0 lh-relaxed">
-          Registre entradas e saídas por conta e categoria para manter o fluxo de caixa sempre rastreável.
+          Cadastre contas bancárias ou carteiras com saldo inicial, organize receitas e despesas em categorias personalizadas e consulte o histórico completo sempre que precisar.
         </p>
       </div>
     </div>
@@ -86,12 +62,63 @@
     <div class="col-12 col-md-4">
       <div class="ff-card h-100 p-4">
         <div class="d-inline-flex align-items-center justify-content-center rounded-3 bg-light text-primary mb-3" style="width: 40px; height: 40px;">
-          <i class="bi bi-bullseye fs-5"></i>
+          <i class="bi bi-pie-chart fs-5"></i>
         </div>
-        <h2 class="h6 fw-bold mb-2">Metas & Orçamentos</h2>
+        <h2 class="h6 fw-bold mb-2">Orçamentos, Metas e Simulador</h2>
         <p class="text-muted small mb-0 lh-relaxed">
-          Defina tetos mensais por categoria e acompanhe metas de economia sem planilhas complexas.
+          Acompanhe limites de gastos, objetivos financeiros e lançamentos recorrentes no painel, ou teste rapidamente a distribuição da sua renda com a regra 50/30/20 no simulador.
         </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Como Funciona na Prática -->
+<section class="mt-4">
+  <div class="ff-card p-4 p-md-5">
+    <div class="row g-4 align-items-start">
+      <div class="col-12 col-lg-5">
+        <span class="ff-badge ff-badge-success mb-2">Como funciona</span>
+        <h2 class="h5 fw-bold mb-2">Do primeiro lançamento à visão mensal completa</h2>
+        <p class="text-muted small mb-0 lh-relaxed">
+          O fluxo do FinFlow foi pensado para ser direto: você escolhe ou cria um espaço, define suas contas e categorias e passa a registrar movimentações de forma contínua, com visão consolidada no Dashboard.
+        </p>
+      </div>
+      <div class="col-12 col-lg-7">
+        <div class="row g-3">
+          <div class="col-12 col-sm-6">
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50 h-100">
+              <div class="fw-semibold small mb-1">1. Escolha seu espaço</div>
+              <p class="text-muted mb-0" style="font-size: 0.8125rem;">
+                Alterne entre espaços pessoais ou compartilhados no seletor do topo sem perder o contexto.
+              </p>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50 h-100">
+              <div class="fw-semibold small mb-1">2. Estruture contas e categorias</div>
+              <p class="text-muted mb-0" style="font-size: 0.8125rem;">
+                Defina onde o dinheiro está guardado e como cada receita ou despesa é classificada.
+              </p>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50 h-100">
+              <div class="fw-semibold small mb-1">3. Registre movimentações</div>
+              <p class="text-muted mb-0" style="font-size: 0.8125rem;">
+                Lance entradas e saídas com data, valor, conta, categoria e responsável pelo registro.
+              </p>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50 h-100">
+              <div class="fw-semibold small mb-1">4. Acompanhe e simule</div>
+              <p class="text-muted mb-0" style="font-size: 0.8125rem;">
+                Veja patrimônio, saldo do mês, orçamentos e metas — ou use o Simulador 50/30/20 a qualquer hora.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

@@ -4,174 +4,225 @@
 {% block title %}Simulador 50/30/20 — FinFlow{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-  <h1 class="h3 fw-bold mb-1">
-    <i class="bi bi-calculator text-success me-1"></i> Simulador Financeiro (Regra 50/30/20)
-  </h1>
-  <p class="text-muted mb-0">
-    Descubra gratuitamente se a divisão do seu orçamento mensal está equilibrada entre <strong>Necessidades (50%)</strong>, <strong>Desejos (30%)</strong> e <strong>Poupança/Investimentos (20%)</strong>.
-  </p>
+<!-- Page Header Padrão -->
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Simulador Financeiro 50/30/20</h1>
+    <p class="ff-page-subtitle">
+      Avalie como sua renda mensal se distribui entre <strong>Necessidades (50%)</strong>, <strong>Desejos (30%)</strong> e <strong>Poupança/Investimentos (20%)</strong>.
+    </p>
+  </div>
+  {% if user.is_authenticated and active_workspace %}
+    <span class="ff-badge ff-badge-neutral">
+      <i class="bi bi-briefcase"></i> {{ active_workspace.name }}
+    </span>
+  {% endif %}
 </div>
 
-<div class="row g-4">
+<div class="row g-4 align-items-start">
   <!-- Coluna do Formulário -->
   <div class="col-12 col-lg-5">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white py-3">
-        <h5 class="card-title fw-bold mb-0">Informe seus Valores Mensais</h5>
-      </div>
-      <div class="card-body">
-        <form method="post" novalidate>
-          {% csrf_token %}
+    <div class="ff-card p-4">
+      <h2 class="h6 fw-bold mb-1">Valores Mensais</h2>
+      <p class="text-muted small mb-4">
+        Informe sua renda líquida e os gastos estimados do mês. Campos em branco são tratados como R$ 0,00.
+      </p>
 
-          {% if form.non_field_errors %}
-            <div class="alert alert-danger small">
-              {{ form.non_field_errors }}
-            </div>
-          {% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
 
-          {% for field in form %}
-            <div class="mb-3">
-              <label for="{{ field.id_for_label }}" class="form-label fw-semibold small mb-1">
-                {{ field.label }}
-              </label>
-              {{ field }}
-              {% for error in field.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
-            </div>
-          {% endfor %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger small py-2 mb-3">{{ form.non_field_errors }}</div>
+        {% endif %}
 
-          <div class="d-grid gap-2 mt-4">
-            <button type="submit" class="btn btn-success">
-              <i class="bi bi-graph-up me-1"></i> Gerar Diagnóstico Financeiro
-            </button>
+        {% for field in form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
           </div>
-        </form>
-      </div>
+        {% endfor %}
+
+        <div class="d-grid mt-4 pt-2">
+          <button type="submit" class="btn btn-ff-primary">
+            <i class="bi bi-pie-chart me-1"></i> Calcular Diagnóstico
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <!-- Coluna do Diagnóstico / Resultado -->
+  <!-- Coluna do Resultado / Explicação -->
   <div class="col-12 col-lg-7">
     {% if resultado %}
-      <!-- Resumo de Valores e Comparativo 50/30/20 -->
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="card-title fw-bold mb-0">Seu Diagnóstico 50/30/20</h5>
-          <span class="badge bg-dark">Renda: R$ {{ resultado.renda|floatformat:2|intcomma }}</span>
+      <!-- Resumo e Distribuição -->
+      <div class="ff-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-4 border-bottom">
+          <div>
+            <h2 class="h6 fw-bold mb-0">Diagnóstico do Orçamento</h2>
+            <span class="text-muted small">Comparativo em relação à referência 50 / 30 / 20</span>
+          </div>
+          <div class="text-end">
+            <span class="text-muted d-block" style="font-size: 0.75rem;">Renda mensal informada</span>
+            <span class="fw-bold ff-tabular text-dark">R$ {{ resultado.renda|floatformat:2|intcomma }}</span>
+          </div>
         </div>
-        <div class="card-body">
-          <!-- Bloco 1: Necessidades (50%) -->
-          <div class="mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="fw-bold">1. Necessidades Essenciais (Meta: até 50%)</span>
-              <span class="badge {% if resultado.perc_necessidades > 50 %}bg-warning text-dark{% else %}bg-success{% endif %}">
-                Real: {{ resultado.perc_necessidades }}%
-              </span>
-            </div>
-            <div class="progress mb-1" style="height: 10px;">
-              <div
-                class="progress-bar {% if resultado.perc_necessidades > 50 %}bg-warning{% else %}bg-success{% endif %}"
-                role="progressbar"
-                style="width: {{ resultado.barra_necessidades }}%"
-              ></div>
-            </div>
-            <div class="d-flex justify-content-between small text-muted">
-              <span>Seu gasto: <strong>R$ {{ resultado.necessidades|floatformat:2|intcomma }}</strong></span>
-              <span>Recomendado (50%): R$ {{ resultado.ideal_necessidades|floatformat:2|intcomma }}</span>
-            </div>
-          </div>
 
-          <!-- Bloco 2: Desejos e Estilo de Vida (30%) -->
-          <div class="mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="fw-bold">2. Desejos / Estilo de Vida (Meta: até 30%)</span>
-              <span class="badge {% if resultado.perc_desejos > 30 %}bg-warning text-dark{% else %}bg-primary{% endif %}">
-                Real: {{ resultado.perc_desejos }}%
-              </span>
-            </div>
-            <div class="progress mb-1" style="height: 10px;">
-              <div
-                class="progress-bar {% if resultado.perc_desejos > 30 %}bg-warning{% else %}bg-primary{% endif %}"
-                role="progressbar"
-                style="width: {{ resultado.barra_desejos }}%"
-              ></div>
-            </div>
-            <div class="d-flex justify-content-between small text-muted">
-              <span>Seu gasto: <strong>R$ {{ resultado.desejos|floatformat:2|intcomma }}</strong></span>
-              <span>Recomendado (30%): R$ {{ resultado.ideal_desejos|floatformat:2|intcomma }}</span>
-            </div>
+        <!-- Barra Segmentada de Alocação -->
+        <div class="mb-4">
+          <div class="d-flex justify-content-between small text-muted mb-2">
+            <span>Distribuição percentual da renda</span>
+            <span class="ff-tabular">
+              Gastos totais: <strong>{{ resultado.perc_necessidades|add:resultado.perc_desejos }}%</strong>
+            </span>
           </div>
-
-          <!-- Bloco 3: Investimentos e Poupança (20%) -->
-          <div class="mb-2">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="fw-bold">3. Poupança e Investimentos (Meta: mínimo 20%)</span>
-              <span class="badge {% if resultado.perc_poupanca < 0 %}bg-danger{% elif resultado.perc_poupanca < 20 %}bg-secondary{% else %}bg-success{% endif %}">
-                Real: {{ resultado.perc_poupanca }}%
-              </span>
-            </div>
-            <div class="progress mb-1" style="height: 10px;">
+          <div class="progress rounded-pill" style="height: 10px; background-color: #f1f5f9;">
+            <div
+              class="progress-bar bg-success"
+              role="progressbar"
+              style="width: {{ resultado.barra_necessidades }}%"
+              title="Necessidades: {{ resultado.perc_necessidades }}%"
+            ></div>
+            <div
+              class="progress-bar bg-primary"
+              role="progressbar"
+              style="width: {{ resultado.barra_desejos }}%"
+              title="Desejos: {{ resultado.perc_desejos }}%"
+            ></div>
+            {% if resultado.perc_poupanca > 0 %}
               <div
-                class="progress-bar {% if resultado.perc_poupanca < 20 %}bg-secondary{% else %}bg-success{% endif %}"
+                class="progress-bar bg-dark"
                 role="progressbar"
                 style="width: {{ resultado.barra_poupanca }}%"
+                title="Poupança/Investimentos: {{ resultado.perc_poupanca }}%"
               ></div>
-            </div>
-            <div class="d-flex justify-content-between small text-muted">
-              <span>Valor restante: <strong>R$ {{ resultado.poupanca|floatformat:2|intcomma }}</strong></span>
-              <span>Recomendado (20%): R$ {{ resultado.ideal_poupanca|floatformat:2|intcomma }}</span>
-            </div>
+            {% endif %}
+          </div>
+          <div class="d-flex flex-wrap gap-3 mt-2 text-muted" style="font-size: 0.75rem;">
+            <span><i class="bi bi-circle-fill text-success me-1" style="font-size: 0.55rem;"></i>Necessidades</span>
+            <span><i class="bi bi-circle-fill text-primary me-1" style="font-size: 0.55rem;"></i>Desejos</span>
+            <span><i class="bi bi-circle-fill text-dark me-1" style="font-size: 0.55rem;"></i>Poupança / Futuro</span>
+          </div>
+        </div>
+
+        <!-- 1. Necessidades -->
+        <div class="p-3 rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-semibold small">Necessidades Essenciais <span class="text-muted fw-normal">(Meta: até 50%)</span></span>
+            <span class="ff-badge {% if resultado.perc_necessidades > 50 %}ff-badge-danger{% else %}ff-badge-success{% endif %} ff-tabular">
+              {{ resultado.perc_necessidades }}%
+            </span>
+          </div>
+          <div class="progress mb-2" style="height: 6px; background-color: #f1f5f9;">
+            <div
+              class="progress-bar {% if resultado.perc_necessidades > 50 %}bg-danger{% else %}bg-success{% endif %}"
+              style="width: {{ resultado.barra_necessidades }}%"
+            ></div>
+          </div>
+          <div class="d-flex justify-content-between text-muted ff-tabular" style="font-size: 0.75rem;">
+            <span>Atual: <strong class="text-dark">R$ {{ resultado.necessidades|floatformat:2|intcomma }}</strong></span>
+            <span>Teto ideal (50%): R$ {{ resultado.ideal_necessidades|floatformat:2|intcomma }}</span>
+          </div>
+        </div>
+
+        <!-- 2. Desejos -->
+        <div class="p-3 rounded-3 border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-semibold small">Desejos e Estilo de Vida <span class="text-muted fw-normal">(Meta: até 30%)</span></span>
+            <span class="ff-badge {% if resultado.perc_desejos > 30 %}ff-badge-danger{% else %}ff-badge-neutral{% endif %} ff-tabular">
+              {{ resultado.perc_desejos }}%
+            </span>
+          </div>
+          <div class="progress mb-2" style="height: 6px; background-color: #f1f5f9;">
+            <div
+              class="progress-bar {% if resultado.perc_desejos > 30 %}bg-danger{% else %}bg-primary{% endif %}"
+              style="width: {{ resultado.barra_desejos }}%"
+            ></div>
+          </div>
+          <div class="d-flex justify-content-between text-muted ff-tabular" style="font-size: 0.75rem;">
+            <span>Atual: <strong class="text-dark">R$ {{ resultado.desejos|floatformat:2|intcomma }}</strong></span>
+            <span>Teto ideal (30%): R$ {{ resultado.ideal_desejos|floatformat:2|intcomma }}</span>
+          </div>
+        </div>
+
+        <!-- 3. Poupança / Investimentos -->
+        <div class="p-3 rounded-3 border">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-semibold small">Poupança e Investimentos <span class="text-muted fw-normal">(Meta: mínimo 20%)</span></span>
+            <span class="ff-badge {% if resultado.perc_poupanca < 0 %}ff-badge-danger{% elif resultado.perc_poupanca >= 20 %}ff-badge-success{% else %}ff-badge-neutral{% endif %} ff-tabular">
+              {{ resultado.perc_poupanca }}%
+            </span>
+          </div>
+          <div class="progress mb-2" style="height: 6px; background-color: #f1f5f9;">
+            <div
+              class="progress-bar {% if resultado.perc_poupanca < 0 %}bg-danger{% elif resultado.perc_poupanca >= 20 %}bg-success{% else %}bg-secondary{% endif %}"
+              style="width: {{ resultado.barra_poupanca }}%"
+            ></div>
+          </div>
+          <div class="d-flex justify-content-between text-muted ff-tabular" style="font-size: 0.75rem;">
+            <span>Saldo / Sobras: <strong class="text-dark">R$ {{ resultado.poupanca|floatformat:2|intcomma }}</strong></span>
+            <span>Meta ideal (20%): R$ {{ resultado.ideal_poupanca|floatformat:2|intcomma }}</span>
           </div>
         </div>
       </div>
 
-      <!-- Alertas e Dicas de Economia -->
-      <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white py-3">
-          <h5 class="card-title fw-bold mb-0">
-            <i class="bi bi-lightbulb text-warning me-1"></i> Recomendações e Alertas
-          </h5>
-        </div>
-        <div class="card-body">
+      <!-- Recomendações -->
+      <div class="ff-card p-4">
+        <h2 class="h6 fw-bold mb-3">Leitura e Recomendações</h2>
+        <div class="d-flex flex-column gap-3">
           {% for alerta in resultado.alertas %}
-            <div class="alert alert-{{ alerta.tipo }} mb-3 last-mb-0">
-              <h6 class="alert-heading fw-bold mb-1">{{ alerta.titulo }}</h6>
-              <p class="small mb-0">{{ alerta.texto }}</p>
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50">
+              <div class="fw-semibold small mb-1 text-dark">{{ alerta.titulo }}</div>
+              <p class="text-muted small mb-0 lh-relaxed">{{ alerta.texto }}</p>
             </div>
           {% endfor %}
         </div>
       </div>
     {% else %}
-      <!-- Estado Inicial antes do envio do formulário -->
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-5">
-          <div class="p-3 rounded-circle bg-success bg-opacity-10 text-success mb-3">
-            <i class="bi bi-pie-chart-fill" style="font-size: 2.5rem;"></i>
+      <!-- Estado Inicial Explicativo -->
+      <div class="ff-card p-4 p-md-5">
+        <span class="ff-badge ff-badge-success mb-2">Guia rápido</span>
+        <h2 class="h5 fw-bold mb-2">Como interpretar a regra 50/30/20</h2>
+        <p class="text-muted small mb-4 lh-relaxed">
+          Preencha os campos ao lado para calcular o percentual da sua renda destinado a cada pilar e identificar onde há folga ou aperto no orçamento mensal.
+        </p>
+
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="p-3 rounded-3 border">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-semibold small text-success">50% — Necessidades</span>
+                <span class="ff-badge ff-badge-success">Essencial</span>
+              </div>
+              <p class="text-muted small mb-0">
+                Custos fixos e básicos para viver e trabalhar: moradia, contas de consumo, alimentação essencial, saúde e transporte.
+              </p>
+            </div>
           </div>
-          <h5 class="fw-bold">Como funciona o método 50/30/20?</h5>
-          <p class="text-muted small mb-4">
-            Preencha sua renda líquida e suas despesas ao lado para visualizar o comparativo automático:
-          </p>
-          <div class="row g-3 text-start w-100">
-            <div class="col-12 col-md-4">
-              <div class="p-3 bg-light rounded border h-100">
-                <strong class="text-success d-block mb-1">50% Necessidades</strong>
-                <span class="small text-muted">Moradia, alimentação e transporte indispensáveis para o dia a dia.</span>
+
+          <div class="col-12">
+            <div class="p-3 rounded-3 border">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-semibold small text-primary">30% — Desejos</span>
+                <span class="ff-badge ff-badge-neutral">Estilo de vida</span>
               </div>
+              <p class="text-muted small mb-0">
+                Escolhas que melhoram o conforto e o lazer, mas podem ser ajustadas em meses mais apertados: restaurantes, streaming, hobbies e compras não essenciais.
+              </p>
             </div>
-            <div class="col-12 col-md-4">
-              <div class="p-3 bg-light rounded border h-100">
-                <strong class="text-primary d-block mb-1">30% Desejos</strong>
-                <span class="small text-muted">Lazer, restaurantes, assinaturas, hobbies e compras pessoais.</span>
+          </div>
+
+          <div class="col-12">
+            <div class="p-3 rounded-3 border">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-semibold small text-dark">20% — Poupança e Investimentos</span>
+                <span class="ff-badge ff-badge-neutral">Futuro</span>
               </div>
-            </div>
-            <div class="col-12 col-md-4">
-              <div class="p-3 bg-light rounded border h-100">
-                <strong class="text-dark d-block mb-1">20% Futuro</strong>
-                <span class="small text-muted">Reserva de emergência, quitação de dívidas e investimentos.</span>
-              </div>
+              <p class="text-muted small mb-0">
+                Reserva de emergência, amortização de dívidas e aportes de longo prazo para construir tranquilidade financeira.
+              </p>
             </div>
           </div>
         </div>
