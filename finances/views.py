@@ -12,7 +12,7 @@ from django.views.generic import CreateView, ListView, DeleteView, UpdateView, T
 from django.db.models import ProtectedError, Sum
 
 from users.models import Workspace
-from .forms import TransactionForm, AccountForm, CategoryForm, SimulatorForm
+from .forms import TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm
 from .models import (
     Transaction,
     Account,
@@ -48,15 +48,61 @@ class WorkspaceMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
-#ListView exibe a lista de transações do workspace ativo
+#ListView exibe o extrato de transações do workspace ativo, com filtros GET e totais do período
 class TransactionListView(WorkspaceMixin, ListView):
     model = Transaction
     template_name = "finances/transaction_list.html"
     context_object_name = "transactions"
     paginate_by = 20
 
+    def get_filter_form(self):
+        if not hasattr(self, "_filter_form"):
+            self._filter_form = TransactionFilterForm(self.request.GET or None, workspace=self.workspace)
+        return self._filter_form
+
     def get_queryset(self):
-        return Transaction.objects.filter(account__workspace=self.workspace).select_related("account", "category").order_by("-date")
+        qs = (
+            Transaction.objects.filter(account__workspace=self.workspace)
+            .select_related("account", "category")
+            .order_by("-date", "-id")
+        )
+        form = self.get_filter_form()
+        if form.is_bound and form.is_valid():
+            data = form.cleaned_data
+            if data["start_date"]:
+                qs = qs.filter(date__gte=data["start_date"])
+            if data["end_date"]:
+                qs = qs.filter(date__lte=data["end_date"])
+            if data["account"]:
+                qs = qs.filter(account=data["account"])
+            if data["category"]:
+                qs = qs.filter(category=data["category"])
+            if data["type"]:
+                qs = qs.filter(type=data["type"])
+        elif form.is_bound:
+            # filtros inválidos (data inicial > final, conta de outro espaço...): não filtra e avisa
+            erros = list(form.non_field_errors()) or ["Filtros inválidos: o extrato está sendo exibido sem filtragem."]
+            for erro in erros:
+                messages.error(self.request, erro)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Totais calculados sobre TODO o resultado filtrado (não apenas a página atual)
+        qs = self.object_list
+        receitas = qs.filter(type="R").aggregate(t=Sum("value"))["t"] or Decimal("0")
+        despesas = qs.filter(type="D").aggregate(t=Sum("value"))["t"] or Decimal("0")
+        context["total_receitas"] = receitas
+        context["total_despesas"] = despesas
+        context["saldo_periodo"] = receitas - despesas
+        context["filter_form"] = self.get_filter_form()
+
+        # Querystring sem "page": mantém os filtros ao paginar
+        params = self.request.GET.copy()
+        params.pop("page", None)
+        context["querystring"] = params.urlencode()
+        context["has_filters"] = bool(context["querystring"])
+        return context
 
 
 
@@ -85,6 +131,7 @@ class AccountListView(WorkspaceMixin, ListView):
     model = Account
     template_name = "finances/account_list.html"
     context_object_name = "accounts"
+    paginate_by = 10
 
     def get_queryset(self):
         return Account.objects.filter(workspace=self.workspace)
@@ -146,6 +193,7 @@ class CategoryListView(WorkspaceMixin, ListView):
     model = Category
     template_name = "finances/category_list.html"
     context_object_name = "categories"
+    paginate_by = 10
 
     def get_queryset(self):
         # "-type" coloca Receita "R" antes de Despesa "D"

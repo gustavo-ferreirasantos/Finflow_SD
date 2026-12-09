@@ -25,6 +25,7 @@
         <tr>
           <th>Conta</th>
           <th>Tipo</th>
+          <th>Criada</th>
           <th class="text-end">Saldo Inicial</th>
           <th class="text-end">Ações</th>
         </tr>
@@ -34,6 +35,7 @@
           <tr>
             <td class="fw-medium">{{ account.name }}</td>
             <td><span class="ff-badge ff-badge-neutral">{{ account.get_type_display }}</span></td>
+            <td class="text-muted small" title="{{ account.created_at|date:'d/m/Y H:i' }}">{{ account.created_at|naturaltime }}</td>
             <td class="text-end fw-semibold ff-tabular">
               R$ {{ account.initial_balance|floatformat:2|intcomma }}
             </td>
@@ -58,7 +60,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="text-center py-5">
+            <td colspan="5" class="text-center py-5">
               <div class="text-muted mb-2"><i class="bi bi-bank fs-3"></i></div>
               <p class="text-muted small mb-3">Nenhuma conta cadastrada neste espaço.</p>
               <a href="{% url 'finances:account_create' %}" class="btn btn-ff-primary btn-sm">
@@ -70,5 +72,6 @@
       </tbody>
     </table>
   </div>
+  {% include "includes/pagination.html" %}
 </div>
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load humanize %}
 
 {% block title %}Meus Espaços — FinFlow{% endblock %}
 
@@ -27,7 +28,7 @@
         </div>
 
         <p class="text-muted small mb-4 flex-grow-1">
-          Criado em {{ ws.created_at|date:"d/m/Y" }}
+          Criado <span title="{{ ws.created_at|date:'d/m/Y H:i' }}">{{ ws.created_at|naturaltime }}</span>
         </p>
 
         <div class="d-flex gap-2 pt-3 border-top">
@@ -63,4 +64,5 @@
     </div>
   {% endfor %}
 </div>
+{% include "includes/pagination.html" %}
 {% endblock %}

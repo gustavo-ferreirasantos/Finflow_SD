@@ -1,0 +1,30 @@
+{% comment %}
+  Paginação reutilizável. Preserva filtros GET via variável "querystring" (sem o "page").
+  Uso: {% include "includes/pagination.html" %}
+{% endcomment %}
+{% if is_paginated %}
+  <div class="px-4 py-3 border-top bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+    <span class="text-muted">
+      Página <strong>{{ page_obj.number }}</strong> de {{ page_obj.paginator.num_pages }}
+      · {{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize }}
+    </span>
+    <div class="d-flex gap-2">
+      {% if page_obj.has_previous %}
+        <a href="?{% if querystring %}{{ querystring }}&{% endif %}page=1" class="btn btn-ff-ghost btn-sm" title="Primeira">
+          <i class="bi bi-chevron-double-left"></i>
+        </a>
+        <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}" class="btn btn-ff-ghost btn-sm">
+          <i class="bi bi-chevron-left me-1"></i> Anterior
+        </a>
+      {% endif %}
+      {% if page_obj.has_next %}
+        <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}" class="btn btn-ff-ghost btn-sm">
+          Próxima <i class="bi bi-chevron-right ms-1"></i>
+        </a>
+        <a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.paginator.num_pages }}" class="btn btn-ff-ghost btn-sm" title="Última">
+          <i class="bi bi-chevron-double-right"></i>
+        </a>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}

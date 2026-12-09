@@ -17,6 +17,60 @@
   </a>
 </div>
 
+<!-- Filtros do extrato -->
+<form method="get" class="ff-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">
+      <label class="form-label small text-muted mb-1" for="{{ filter_form.start_date.id_for_label }}">{{ filter_form.start_date.label }}</label>
+      {{ filter_form.start_date }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small text-muted mb-1" for="{{ filter_form.end_date.id_for_label }}">{{ filter_form.end_date.label }}</label>
+      {{ filter_form.end_date }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small text-muted mb-1" for="{{ filter_form.account.id_for_label }}">{{ filter_form.account.label }}</label>
+      {{ filter_form.account }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small text-muted mb-1" for="{{ filter_form.category.id_for_label }}">{{ filter_form.category.label }}</label>
+      {{ filter_form.category }}
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small text-muted mb-1" for="{{ filter_form.type.id_for_label }}">{{ filter_form.type.label }}</label>
+      {{ filter_form.type }}
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-ff-primary w-100"><i class="bi bi-funnel me-1"></i> Filtrar</button>
+      {% if has_filters %}
+        <a href="{% url 'finances:transaction_list' %}" class="btn btn-ff-ghost" title="Limpar filtros"><i class="bi bi-x-lg"></i></a>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+<!-- Totais do período (consideram todos os resultados filtrados) -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-4">
+    <div class="ff-card p-3">
+      <div class="text-muted small">Receitas {% if has_filters %}do filtro{% else %}totais{% endif %}</div>
+      <div class="fw-bold text-success ff-tabular fs-5">+ R$ {{ total_receitas|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="ff-card p-3">
+      <div class="text-muted small">Despesas {% if has_filters %}do filtro{% else %}totais{% endif %}</div>
+      <div class="fw-bold text-danger ff-tabular fs-5">- R$ {{ total_despesas|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="ff-card p-3">
+      <div class="text-muted small">Saldo do período</div>
+      <div class="fw-bold ff-tabular fs-5 {% if saldo_periodo < 0 %}text-danger{% else %}text-success{% endif %}">R$ {{ saldo_periodo|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+</div>
+
 <!-- Tabela Minimalista de Transações -->
 <div class="ff-card overflow-hidden">
   <div class="table-responsive">
@@ -34,7 +88,7 @@
         {% for transaction in transactions %}
           <tr>
             <td class="text-muted ff-tabular" style="width: 120px;">
-              {{ transaction.date|date:"d/m/Y" }}
+              <span title="{{ transaction.date|date:'d/m/Y' }}">{{ transaction.date|naturalday:"d/m/Y" }}</span>
             </td>
             <td class="fw-medium">{{ transaction.description }}</td>
             <td>
@@ -53,7 +107,7 @@
           <tr>
             <td colspan="5" class="text-center py-5">
               <div class="text-muted mb-2"><i class="bi bi-inbox fs-3"></i></div>
-              <p class="text-muted small mb-3">Nenhuma transação cadastrada neste espaço.</p>
+              <p class="text-muted small mb-3">{% if has_filters %}Nenhuma transação encontrada para os filtros aplicados.{% else %}Nenhuma transação cadastrada neste espaço.{% endif %}</p>
               <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary btn-sm">
                 Registrar primeira transação
               </a>
@@ -64,24 +118,6 @@
     </table>
   </div>
 
-  {% if is_paginated %}
-    <div class="px-4 py-3 border-top bg-white d-flex justify-content-between align-items-center small">
-      <span class="text-muted">
-        Página <strong>{{ page_obj.number }}</strong> de {{ page_obj.paginator.num_pages }}
-      </span>
-      <div class="d-flex gap-2">
-        {% if page_obj.has_previous %}
-          <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-ff-ghost btn-sm">
-            <i class="bi bi-chevron-left me-1"></i> Anterior
-          </a>
-        {% endif %}
-        {% if page_obj.has_next %}
-          <a href="?page={{ page_obj.next_page_number }}" class="btn btn-ff-ghost btn-sm">
-            Próxima <i class="bi bi-chevron-right ms-1"></i>
-          </a>
-        {% endif %}
-      </div>
-    </div>
-  {% endif %}
+  {% include "includes/pagination.html" %}
 </div>
 {% endblock %}

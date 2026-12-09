@@ -30,8 +30,39 @@ class TransactionForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
         self.fields["category"].queryset = Category.objects.filter(workspace=workspace)
-        self.fields["responsible"].queryset = Profile.objects.filter(memberships__workspace=workspace).distinct()
+        self.fields["responsible"].queryset = Profile.objects.filter(workspacemember__workspace=workspace).distinct()
         self._apply_bootstrap_classes()
+
+
+class TransactionFilterForm(BootstrapFormMixin, forms.Form):
+    """Filtros do extrato (enviados via GET, todos opcionais)."""
+    TYPE_CHOICES = [("", "Todos os tipos"), ("R", "Receita"), ("D", "Despesa")]
+
+    start_date = forms.DateField(
+        label="De", required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    end_date = forms.DateField(
+        label="Até", required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    account = forms.ModelChoiceField(label="Conta", required=False, queryset=Account.objects.none(), empty_label="Todas as contas")
+    category = forms.ModelChoiceField(label="Categoria", required=False, queryset=Category.objects.none(), empty_label="Todas as categorias")
+    type = forms.ChoiceField(label="Tipo", required=False, choices=TYPE_CHOICES)
+
+    def __init__(self, *args, workspace=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Isolamento multi-tenant: só oferece contas/categorias do workspace ativo
+        self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
+        self.fields["category"].queryset = Category.objects.filter(workspace=workspace)
+        self._apply_bootstrap_classes()
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        if start and end and start > end:
+            raise forms.ValidationError("A data inicial não pode ser posterior à data final.")
+        return cleaned
 
 
 class AccountForm(BootstrapFormMixin, forms.ModelForm):
