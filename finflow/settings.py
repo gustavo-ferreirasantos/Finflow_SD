@@ -151,9 +151,11 @@ LOGIN_URL = 'login'
 
 
 # E-mail (recuperação de senha, convites, alertas de orçamento)
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
 EMAIL_HOST_PASSWORD = read_secret("EMAIL_HOST_PASSWORD_FILE", os.getenv("EMAIL_HOST_PASSWORD", ""))
-if IS_PRODUCTION and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+# SMTP real assim que EMAIL_HOST_USER + a secret email_pass estiverem preenchidos (dev ou prod).
+# Sem credenciais, os e-mails vão para o console (docker compose logs -f web).
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
     EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
