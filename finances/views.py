@@ -114,6 +114,13 @@ class TransactionCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
     success_url = reverse_lazy("finances:transaction_list")
     success_message = "Transação “%(description)s” cadastrada com sucesso."
 
+    def get(self, request, *args, **kwargs):
+        if not Account.objects.filter(workspace=self.workspace).exists():
+            return redirect("finances:account_create")
+        if not Category.objects.filter(workspace=self.workspace).exists():
+            return redirect("finances:category_create")
+        return super().get(request, *args, **kwargs)
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["workspace"] = self.workspace
