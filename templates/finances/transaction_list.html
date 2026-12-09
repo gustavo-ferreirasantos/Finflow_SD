@@ -1,57 +1,87 @@
 {% extends "base.html" %}
 {% load humanize %}
 
-{% block title %}Transações{% endblock %}
+{% block title %}Transações — FinFlow{% endblock %}
 
 {% block content %}
-<h1>Transações</h1>
+<!-- Page Header Padrão -->
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Transações</h1>
+    <p class="ff-page-subtitle">
+      Movimentações financeiras do espaço <strong>{{ active_workspace.name }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Nova Transação
+  </a>
+</div>
 
-<p><a href="{% url 'finances:transaction_create' %}">Nova transação</a></p>
+<!-- Tabela Minimalista de Transações -->
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Descrição</th>
+          <th>Categoria</th>
+          <th>Conta</th>
+          <th class="text-end">Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for transaction in transactions %}
+          <tr>
+            <td class="text-muted ff-tabular" style="width: 120px;">
+              {{ transaction.date|date:"d/m/Y" }}
+            </td>
+            <td class="fw-medium">{{ transaction.description }}</td>
+            <td>
+              <span class="ff-badge ff-badge-neutral">{{ transaction.category.name }}</span>
+            </td>
+            <td class="text-muted">{{ transaction.account.name }}</td>
+            <td class="text-end fw-semibold ff-tabular">
+              {% if transaction.type == "R" %}
+                <span class="text-success">+ R$ {{ transaction.value|floatformat:2|intcomma }}</span>
+              {% else %}
+                <span class="text-danger">- R$ {{ transaction.value|floatformat:2|intcomma }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-inbox fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhuma transação cadastrada neste espaço.</p>
+              <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary btn-sm">
+                Registrar primeira transação
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
-<table>
-  <thead>
-    <tr>
-      <th>Data</th>
-      <th>Descrição</th>
-      <th>Categoria</th>
-      <th>Conta</th>
-      <th>Valor</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for transaction in transactions %}
-      <tr>
-        <td>{{ transaction.date|date:"d/m/Y" }}</td>
-        <td>{{ transaction.description }}</td>
-        <td>{{ transaction.category.name }}</td>
-        <td>{{ transaction.account.name }}</td>
-        <td>
-          {% if transaction.type == "R" %}
-            <span class="badge badge-receita">+ R$ {{ transaction.value|intcomma }}</span>
-          {% else %}
-            <span class="badge badge-despesa">- R$ {{ transaction.value|intcomma }}</span>
-          {% endif %}
-        </td>
-      </tr>
-    {% empty %}
-      <tr>
-        <td colspan="5">Nenhuma transação cadastrada neste espaço.</td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
-
-{% if is_paginated %}
-  <nav>
-    {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}">Anterior</a>
-    {% endif %}
-
-    <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-
-    {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}">Próxima</a>
-    {% endif %}
-  </nav>
-{% endif %}
+  {% if is_paginated %}
+    <div class="px-4 py-3 border-top bg-white d-flex justify-content-between align-items-center small">
+      <span class="text-muted">
+        Página <strong>{{ page_obj.number }}</strong> de {{ page_obj.paginator.num_pages }}
+      </span>
+      <div class="d-flex gap-2">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-ff-ghost btn-sm">
+            <i class="bi bi-chevron-left me-1"></i> Anterior
+          </a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}" class="btn btn-ff-ghost btn-sm">
+            Próxima <i class="bi bi-chevron-right ms-1"></i>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

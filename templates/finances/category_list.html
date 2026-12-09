@@ -1,43 +1,79 @@
-
 {% extends "base.html" %}
 
-{% block title %}Categorias{% endblock %}
+{% block title %}Categorias — FinFlow{% endblock %}
 
 {% block content %}
-<h1>Categorias</h1>
+<!-- Page Header Padrão -->
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Categorias</h1>
+    <p class="ff-page-subtitle">
+      Classificação de receitas e despesas em <strong>{{ active_workspace.name }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'finances:category_create' %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Nova Categoria
+  </a>
+</div>
 
-<p><a href="{% url 'finances:category_create' %}">Nova categoria</a></p>
-
-<table>
-  <thead>
-    <tr>
-      <th>Nome</th>
-      <th>Tipo</th>
-      <th>Ações</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for category in categories %}
-      <tr>
-        <td>{{ category.name }}</td>
-        <td>
-          {% if category.type == "R" %}
-            <span class="badge badge-receita">{{ category.get_type_display }}</span>
-          {% else %}
-            <span class="badge badge-despesa">{{ category.get_type_display }}</span>
-          {% endif %}
-        </td>
-        <td>
-          <a href="{% url 'finances:category_update' category.pk %}">Editar</a>
-          <a href="{% url 'finances:category_delete' category.pk %}">Excluir</a>
-        </td>
-      </tr>
-    {% empty %}
-      <tr>
-        <td colspan="3">Nenhuma categoria cadastrada neste espaço.</td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<!-- Tabela Minimalista de Categorias -->
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Tipo</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for category in categories %}
+          <tr>
+            <td class="fw-medium">{{ category.name }}</td>
+            <td>
+              {% if category.type == "R" %}
+                <span class="ff-badge ff-badge-success">
+                  <i class="bi bi-arrow-up-short"></i> {{ category.get_type_display }}
+                </span>
+              {% else %}
+                <span class="ff-badge ff-badge-danger">
+                  <i class="bi bi-arrow-down-short"></i> {{ category.get_type_display }}
+                </span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-1">
+                <a
+                  href="{% url 'finances:category_update' category.pk %}"
+                  class="btn btn-ff-ghost btn-sm"
+                  title="Editar categoria"
+                >
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <a
+                  href="{% url 'finances:category_delete' category.pk %}"
+                  class="btn btn-ff-ghost btn-sm text-danger"
+                  title="Excluir categoria"
+                >
+                  <i class="bi bi-trash"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="3" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-tags fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhuma categoria cadastrada neste espaço.</p>
+              <a href="{% url 'finances:category_create' %}" class="btn btn-ff-primary btn-sm">
+                Criar primeira categoria
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
-

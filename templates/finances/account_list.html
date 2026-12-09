@@ -1,39 +1,74 @@
 {% extends "base.html" %}
 {% load humanize %}
 
-{% block title %}Contas{% endblock %}
+{% block title %}Contas — FinFlow{% endblock %}
 
 {% block content %}
-<h1>Contas</h1>
+<!-- Page Header Padrão -->
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Contas</h1>
+    <p class="ff-page-subtitle">
+      Contas bancárias, carteiras e reservas de <strong>{{ active_workspace.name }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'finances:account_create' %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Nova Conta
+  </a>
+</div>
 
-<p><a href="{% url 'finances:account_create' %}">Nova conta</a></p>
-
-<table>
-  <thead>
-    <tr>
-      <th>Nome</th>
-      <th>Tipo</th>
-      <th>Saldo inicial</th>
-      <th>Ações</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for account in accounts %}
-      <tr>
-        <td>{{ account.name }}</td>
-        <td>{{ account.get_type_display }}</td>
-        <td>R$ {{ account.initial_balance|intcomma }}</td>
-        <td>
-          <a href="{% url 'finances:account_update' account.pk %}">Editar</a>
-          <a href="{% url 'finances:account_delete' account.pk %}">Excluir</a>
-        </td>
-      </tr>
-    {% empty %}
-      <tr>
-        <td colspan="4">Nenhuma conta cadastrada neste espaço.</td>
-      </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<!-- Tabela Minimalista de Contas -->
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Conta</th>
+          <th>Tipo</th>
+          <th class="text-end">Saldo Inicial</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for account in accounts %}
+          <tr>
+            <td class="fw-medium">{{ account.name }}</td>
+            <td><span class="ff-badge ff-badge-neutral">{{ account.get_type_display }}</span></td>
+            <td class="text-end fw-semibold ff-tabular">
+              R$ {{ account.initial_balance|floatformat:2|intcomma }}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-1">
+                <a
+                  href="{% url 'finances:account_update' account.pk %}"
+                  class="btn btn-ff-ghost btn-sm"
+                  title="Editar conta"
+                >
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <a
+                  href="{% url 'finances:account_delete' account.pk %}"
+                  class="btn btn-ff-ghost btn-sm text-danger"
+                  title="Excluir conta"
+                >
+                  <i class="bi bi-trash"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-bank fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhuma conta cadastrada neste espaço.</p>
+              <a href="{% url 'finances:account_create' %}" class="btn btn-ff-primary btn-sm">
+                Cadastrar primeira conta
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
-

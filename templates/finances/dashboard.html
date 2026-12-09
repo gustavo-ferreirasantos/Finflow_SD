@@ -4,127 +4,97 @@
 {% block title %}Dashboard — FinFlow{% endblock %}
 
 {% block content %}
-<!-- Cabeçalho do Dashboard e Atalhos Rápidos -->
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<!-- Page Header Padrão -->
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
   <div>
-    <h1 class="h3 fw-bold mb-1">Dashboard Financeiro</h1>
-    <p class="text-muted small mb-0">
-      Visão consolidada do espaço <strong>{{ active_workspace.name }}</strong> — Referência: {{ mes_atual|date:"m/Y" }}
+    <h1 class="ff-page-title">Visão Geral</h1>
+    <p class="ff-page-subtitle">
+      {{ active_workspace.name }} &middot; Competência {{ mes_atual|date:"m/Y" }}
     </p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{% url 'finances:transaction_create' %}" class="btn btn-success btn-sm">
-      <i class="bi bi-plus-circle me-1"></i> Nova Transação
+    <a href="{% url 'finances:account_create' %}" class="btn btn-ff-ghost btn-sm">
+      <i class="bi bi-plus-lg me-1"></i> Conta
     </a>
-    <a href="{% url 'finances:account_create' %}" class="btn btn-outline-primary btn-sm">
-      <i class="bi bi-bank me-1"></i> Nova Conta
-    </a>
-    <a href="{% url 'finances:simulator' %}" class="btn btn-outline-secondary btn-sm">
-      <i class="bi bi-calculator me-1"></i> Simulador 50/30/20
-    </a>
-    <a href="{% url 'finances:currency_quotes' %}" class="btn btn-outline-dark btn-sm">
-      <i class="bi bi-currency-exchange me-1"></i> Cotações
+    <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary btn-sm">
+      <i class="bi bi-plus-lg me-1"></i> Nova Transação
     </a>
   </div>
 </div>
 
-<!-- Linha de KPIs Principais -->
+<!-- KPIs Minimalistas (4 Colunas) -->
 <div class="row g-3 mb-4">
-  <!-- KPI 1: Patrimônio Líquido Consolidado -->
   <div class="col-12 col-sm-6 col-xl-3">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-semibold text-uppercase">Patrimônio Consolidado</span>
-          <i class="bi bi-wallet2 text-primary fs-4"></i>
-        </div>
-        <h4 class="fw-bold mb-1 {% if patrimonio_liquido < 0 %}text-danger{% else %}text-dark{% endif %}">
-          R$ {{ patrimonio_liquido|floatformat:2|intcomma }}
-        </h4>
-        <small class="text-muted">Saldos iniciais + histórico geral</small>
+    <div class="ff-card p-3 p-md-4 h-100">
+      <span class="text-muted small d-block mb-2">Patrimônio consolidado</span>
+      <div class="h4 fw-bold ff-tabular mb-1 {% if patrimonio_liquido < 0 %}text-danger{% else %}text-dark{% endif %}">
+        R$ {{ patrimonio_liquido|floatformat:2|intcomma }}
       </div>
+      <span class="text-muted" style="font-size: 0.75rem;">Saldo total acumulado</span>
     </div>
   </div>
 
-  <!-- KPI 2: Receitas do Mês Atual -->
   <div class="col-12 col-sm-6 col-xl-3">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-semibold text-uppercase">Receitas no Mês</span>
-          <i class="bi bi-arrow-up-circle text-success fs-4"></i>
-        </div>
-        <h4 class="fw-bold text-success mb-1">
-          R$ {{ receitas_mes|floatformat:2|intcomma }}
-        </h4>
-        <small class="text-muted">Entradas em {{ mes_atual|date:"m/Y" }}</small>
+    <div class="ff-card p-3 p-md-4 h-100">
+      <span class="text-muted small d-block mb-2">Receitas do mês</span>
+      <div class="h4 fw-bold ff-tabular text-success mb-1">
+        + R$ {{ receitas_mes|floatformat:2|intcomma }}
       </div>
+      <span class="text-muted" style="font-size: 0.75rem;">Entradas em {{ mes_atual|date:"m/Y" }}</span>
     </div>
   </div>
 
-  <!-- KPI 3: Despesas do Mês Atual -->
   <div class="col-12 col-sm-6 col-xl-3">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-semibold text-uppercase">Despesas no Mês</span>
-          <i class="bi bi-arrow-down-circle text-danger fs-4"></i>
-        </div>
-        <h4 class="fw-bold text-danger mb-1">
-          R$ {{ despesas_mes|floatformat:2|intcomma }}
-        </h4>
-        <small class="text-muted">Saídas em {{ mes_atual|date:"m/Y" }}</small>
+    <div class="ff-card p-3 p-md-4 h-100">
+      <span class="text-muted small d-block mb-2">Despesas do mês</span>
+      <div class="h4 fw-bold ff-tabular text-danger mb-1">
+        - R$ {{ despesas_mes|floatformat:2|intcomma }}
       </div>
+      <span class="text-muted" style="font-size: 0.75rem;">Saídas em {{ mes_atual|date:"m/Y" }}</span>
     </div>
   </div>
 
-  <!-- KPI 4: Saldo Líquido do Mês -->
   <div class="col-12 col-sm-6 col-xl-3">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-semibold text-uppercase">Resultado do Mês</span>
-          <i class="bi bi-bar-chart-line {% if saldo_mes >= 0 %}text-success{% else %}text-danger{% endif %} fs-4"></i>
-        </div>
-        <h4 class="fw-bold mb-1 {% if saldo_mes >= 0 %}text-success{% else %}text-danger{% endif %}">
-          R$ {{ saldo_mes|floatformat:2|intcomma }}
-        </h4>
-        <small class="text-muted">Receitas menos despesas do mês</small>
+    <div class="ff-card p-3 p-md-4 h-100">
+      <span class="text-muted small d-block mb-2">Balanço mensal</span>
+      <div class="h4 fw-bold ff-tabular mb-1 {% if saldo_mes >= 0 %}text-dark{% else %}text-danger{% endif %}">
+        R$ {{ saldo_mes|floatformat:2|intcomma }}
       </div>
+      <span class="text-muted" style="font-size: 0.75rem;">Resultado líquido do período</span>
     </div>
   </div>
 </div>
 
 <!-- Bloco Central: Últimas Transações e Orçamentos -->
 <div class="row g-4 mb-4">
-  <!-- Tabela com as Últimas Transações -->
   <div class="col-12 col-lg-7">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h5 class="card-title fw-bold mb-0">
-          <i class="bi bi-clock-history me-1 text-secondary"></i> Últimas Transações
-        </h5>
-        <a href="{% url 'finances:transaction_list' %}" class="btn btn-outline-secondary btn-sm">Ver todas</a>
+    <div class="ff-card h-100 overflow-hidden">
+      <div class="ff-card-header d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-semibold mb-0">Últimas Transações</h2>
+        <a href="{% url 'finances:transaction_list' %}" class="text-decoration-none small fw-medium text-success">
+          Ver extrato <i class="bi bi-arrow-right ms-1"></i>
+        </a>
       </div>
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
+        <table class="table ff-table">
+          <thead>
             <tr>
               <th>Data</th>
               <th>Descrição</th>
               <th>Categoria</th>
-              <th>Conta</th>
               <th class="text-end">Valor</th>
             </tr>
           </thead>
           <tbody>
             {% for t in ultimas_transacoes %}
               <tr>
-                <td class="text-muted small">{{ t.date|date:"d/m/Y" }}</td>
-                <td class="fw-semibold">{{ t.description }}</td>
-                <td><span class="badge bg-light text-dark border">{{ t.category.name }}</span></td>
-                <td class="small text-muted">{{ t.account.name }}</td>
-                <td class="text-end fw-semibold">
+                <td class="text-muted ff-tabular">{{ t.date|date:"d/m/Y" }}</td>
+                <td>
+                  <div class="fw-medium">{{ t.description }}</div>
+                  <div class="text-muted" style="font-size: 0.75rem;">{{ t.account.name }}</div>
+                </td>
+                <td><span class="ff-badge ff-badge-neutral">{{ t.category.name }}</span></td>
+                <td class="text-end fw-semibold ff-tabular">
                   {% if t.type == "R" %}
                     <span class="text-success">+ R$ {{ t.value|floatformat:2|intcomma }}</span>
                   {% else %}
@@ -134,8 +104,8 @@
               </tr>
             {% empty %}
               <tr>
-                <td colspan="5" class="text-center text-muted py-4">
-                  Nenhuma transação registrada neste espaço até o momento.
+                <td colspan="4" class="text-center text-muted py-5">
+                  Nenhuma transação registrada neste espaço.
                 </td>
               </tr>
             {% endfor %}
@@ -145,25 +115,22 @@
     </div>
   </div>
 
-  <!-- Lista de Orçamentos com Alertas -->
+  <!-- Orçamentos -->
   <div class="col-12 col-lg-5">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white py-3">
-        <h5 class="card-title fw-bold mb-0">
-          <i class="bi bi-pie-chart me-1 text-secondary"></i> Alertas de Orçamento
-        </h5>
+    <div class="ff-card h-100">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-semibold mb-0">Orçamentos do Mês</h2>
       </div>
-      <div class="card-body">
+      <div class="p-4">
         {% for orc in orcamentos_resumo %}
-          <div class="mb-3 pb-2 border-bottom last-border-0">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <div>
-                <span class="fw-semibold">{{ orc.categoria }}</span>
-                <small class="text-muted ms-1">({{ orc.mes|date:"m/Y" }})</small>
-              </div>
-              <span class="badge bg-{{ orc.cor }}">{{ orc.status_label }} ({{ orc.percentual }}%)</span>
+          <div class="{% if not forloop.last %}mb-4 pb-3 border-bottom{% endif %}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-medium small">{{ orc.categoria }}</span>
+              <span class="ff-badge {% if orc.cor == 'danger' %}ff-badge-danger{% elif orc.cor == 'success' %}ff-badge-success{% else %}ff-badge-neutral{% endif %}">
+                {{ orc.percentual }}%
+              </span>
             </div>
-            <div class="progress mb-1" style="height: 8px;">
+            <div class="progress mb-2" style="height: 6px; background-color: #f1f5f9;">
               <div
                 class="progress-bar bg-{{ orc.cor }}"
                 role="progressbar"
@@ -173,13 +140,13 @@
                 aria-valuemax="100"
               ></div>
             </div>
-            <div class="d-flex justify-content-between small text-muted">
+            <div class="d-flex justify-content-between text-muted ff-tabular" style="font-size: 0.75rem;">
               <span>Gasto: R$ {{ orc.gasto|floatformat:2|intcomma }}</span>
               <span>Limite: R$ {{ orc.limite|floatformat:2|intcomma }}</span>
             </div>
           </div>
         {% empty %}
-          <p class="text-muted text-center py-4 mb-0">
+          <p class="text-muted small text-center py-4 mb-0">
             Nenhum orçamento cadastrado para este espaço.
           </p>
         {% endfor %}
@@ -188,40 +155,34 @@
   </div>
 </div>
 
-<!-- Bloco Inferior: Metas Financeiras e Próximos Vencimentos Recorrentes -->
+<!-- Bloco Inferior: Metas e Recorrentes -->
 <div class="row g-4">
-  <!-- Resumo de Progresso das Metas Financeiras -->
   <div class="col-12 col-lg-6">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white py-3">
-        <h5 class="card-title fw-bold mb-0">
-          <i class="bi bi-bullseye me-1 text-secondary"></i> Progresso das Metas Financeiras
-        </h5>
+    <div class="ff-card h-100">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-semibold mb-0">Metas Financeiras</h2>
       </div>
-      <div class="card-body">
+      <div class="p-4">
         {% for meta in metas_resumo %}
-          <div class="mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="fw-semibold">{{ meta.nome }}</span>
-              <span class="small fw-bold text-primary">{{ meta.percentual }}%</span>
+          <div class="{% if not forloop.last %}mb-4{% endif %}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="fw-medium small">{{ meta.nome }}</span>
+              <span class="small fw-semibold text-success ff-tabular">{{ meta.percentual }}%</span>
             </div>
-            <div class="progress mb-1" style="height: 10px;">
+            <div class="progress mb-2" style="height: 6px; background-color: #f1f5f9;">
               <div
-                class="progress-bar bg-primary"
+                class="progress-bar bg-success"
                 role="progressbar"
                 style="width: {{ meta.largura_barra }}%"
-                aria-valuenow="{{ meta.largura_barra }}"
-                aria-valuemin="0"
-                aria-valuemax="100"
               ></div>
             </div>
-            <div class="d-flex justify-content-between small text-muted">
-              <span>Acumulado: R$ {{ meta.atual|floatformat:2|intcomma }} de R$ {{ meta.alvo|floatformat:2|intcomma }}</span>
+            <div class="d-flex justify-content-between text-muted ff-tabular" style="font-size: 0.75rem;">
+              <span>R$ {{ meta.atual|floatformat:2|intcomma }} / R$ {{ meta.alvo|floatformat:2|intcomma }}</span>
               <span>Prazo: {{ meta.prazo|date:"d/m/Y" }}</span>
             </div>
           </div>
         {% empty %}
-          <p class="text-muted text-center py-3 mb-0">
+          <p class="text-muted small text-center py-4 mb-0">
             Nenhuma meta financeira ativa no momento.
           </p>
         {% endfor %}
@@ -229,33 +190,29 @@
     </div>
   </div>
 
-  <!-- Próximos Vencimentos de Contas Recorrentes -->
   <div class="col-12 col-lg-6">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white py-3">
-        <h5 class="card-title fw-bold mb-0">
-          <i class="bi bi-calendar-event me-1 text-secondary"></i> Contas e Lançamentos Recorrentes
-        </h5>
+    <div class="ff-card h-100 overflow-hidden">
+      <div class="ff-card-header">
+        <h2 class="h6 fw-semibold mb-0">Lançamentos Recorrentes</h2>
       </div>
       <div class="table-responsive">
-        <table class="table align-middle mb-0">
-          <thead class="table-light">
+        <table class="table ff-table">
+          <thead>
             <tr>
-              <th>Dia Venc.</th>
+              <th>Dia</th>
               <th>Descrição</th>
-              <th>Conta</th>
               <th class="text-end">Valor</th>
             </tr>
           </thead>
           <tbody>
             {% for rec in recorrentes %}
               <tr>
+                <td><span class="ff-badge ff-badge-neutral ff-tabular">Dia {{ rec.due_day }}</span></td>
                 <td>
-                  <span class="badge bg-secondary">Dia {{ rec.due_day }}</span>
+                  <div class="fw-medium">{{ rec.description }}</div>
+                  <div class="text-muted" style="font-size: 0.75rem;">{{ rec.account.name }}</div>
                 </td>
-                <td class="fw-semibold">{{ rec.description }}</td>
-                <td class="small text-muted">{{ rec.account.name }}</td>
-                <td class="text-end fw-semibold">
+                <td class="text-end fw-semibold ff-tabular">
                   {% if rec.type == "R" %}
                     <span class="text-success">+ R$ {{ rec.value|floatformat:2|intcomma }}</span>
                   {% else %}
@@ -265,7 +222,7 @@
               </tr>
             {% empty %}
               <tr>
-                <td colspan="4" class="text-center text-muted py-4">
+                <td colspan="3" class="text-center text-muted py-4">
                   Nenhuma transação recorrente configurada.
                 </td>
               </tr>

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Meus Espaços Financeiros — FinFlow{% endblock %}
+{% block title %}Meus Espaços — FinFlow{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
   <div>
-    <h1 class="h3 fw-bold mb-1">Meus Espaços Financeiros</h1>
-    <p class="text-muted small mb-0">Alterne entre espaços ou gerencie os participantes de cada ambiente.</p>
+    <h1 class="ff-page-title">Espaços Financeiros</h1>
+    <p class="ff-page-subtitle">Alterne entre ambientes ou gerencie membros e permissões.</p>
   </div>
-  <a href="{% url 'users:workspace_create' %}" class="btn btn-success">
+  <a href="{% url 'users:workspace_create' %}" class="btn btn-ff-primary">
     <i class="bi bi-plus-lg me-1"></i> Novo Espaço
   </a>
 </div>
@@ -16,50 +16,50 @@
 <div class="row g-4">
   {% for ws in workspaces %}
     <div class="col-12 col-md-6 col-lg-4">
-      <div class="card h-100 shadow-sm border-0 {% if ws.id == active_workspace.id %}border-primary border-2{% endif %}">
-        <div class="card-body d-flex flex-column">
-          <div class="d-flex justify-content-between align-items-start mb-3">
-            <h5 class="card-title fw-bold mb-0 text-truncate">{{ ws.name }}</h5>
-            {% if ws.holder == user.profile %}
-              <span class="badge bg-primary">Titular</span>
-            {% else %}
-              <span class="badge bg-secondary">Membro</span>
-            {% endif %}
-          </div>
+      <div class="ff-card h-100 p-4 d-flex flex-column {% if ws.id == active_workspace.id %}border-success{% endif %}" style="{% if ws.id == active_workspace.id %}box-shadow: 0 0 0 1px var(--ff-accent);{% endif %}">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <h2 class="h6 fw-bold mb-0 text-truncate">{{ ws.name }}</h2>
+          {% if ws.holder == user.profile %}
+            <span class="ff-badge ff-badge-success">Titular</span>
+          {% else %}
+            <span class="ff-badge ff-badge-neutral">Membro</span>
+          {% endif %}
+        </div>
 
-          <p class="text-muted small mb-4 flex-grow-1">
-            Criado em {{ ws.created_at|date:"d/m/Y" }}
-          </p>
+        <p class="text-muted small mb-4 flex-grow-1">
+          Criado em {{ ws.created_at|date:"d/m/Y" }}
+        </p>
 
-          <div class="d-flex gap-2">
-            {% if ws.id == active_workspace.id %}
-              <button class="btn btn-outline-primary btn-sm w-100" disabled>
-                <i class="bi bi-check-circle me-1"></i> Ativo
-              </button>
-            {% else %}
-              <a href="{% url 'users:workspace_select' ws.id %}" class="btn btn-primary btn-sm w-100">
-                Ativar Espaço
-              </a>
-            {% endif %}
-            <a href="{% url 'users:workspace_detail' ws.id %}" class="btn btn-outline-secondary btn-sm" title="Gerenciar Membros">
-              <i class="bi bi-people"></i>
+        <div class="d-flex gap-2 pt-3 border-top">
+          {% if ws.id == active_workspace.id %}
+            <button class="btn btn-ff-ghost btn-sm w-100 text-success fw-semibold" disabled>
+              <i class="bi bi-check2 me-1"></i> Ativo
+            </button>
+          {% else %}
+            <a href="{% url 'users:workspace_select' ws.id %}" class="btn btn-ff-primary btn-sm w-100">
+              Ativar
             </a>
-            {% if ws.holder == user.profile or user.is_superuser %}
-              <a href="{% url 'users:workspace_update' ws.id %}" class="btn btn-outline-secondary btn-sm" title="Editar Nome">
-                <i class="bi bi-pencil"></i>
-              </a>
-              <a href="{% url 'users:workspace_delete' ws.id %}" class="btn btn-outline-danger btn-sm" title="Excluir Espaço">
-                <i class="bi bi-trash"></i>
-              </a>
-            {% endif %}
-          </div>
+          {% endif %}
+          <a href="{% url 'users:workspace_detail' ws.id %}" class="btn btn-ff-ghost btn-sm" title="Membros">
+            <i class="bi bi-people"></i>
+          </a>
+          {% if ws.holder == user.profile or user.is_superuser %}
+            <a href="{% url 'users:workspace_update' ws.id %}" class="btn btn-ff-ghost btn-sm" title="Editar">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <a href="{% url 'users:workspace_delete' ws.id %}" class="btn btn-ff-ghost btn-sm text-danger" title="Excluir">
+              <i class="bi bi-trash"></i>
+            </a>
+          {% endif %}
         </div>
       </div>
     </div>
   {% empty %}
-    <div class="col-12 text-center py-5">
-      <p class="text-muted">Você ainda não participa de nenhum espaço financeiro.</p>
-      <a href="{% url 'users:workspace_create' %}" class="btn btn-primary">Criar Meu Primeiro Espaço</a>
+    <div class="col-12">
+      <div class="ff-card p-5 text-center">
+        <p class="text-muted small mb-3">Você ainda não participa de nenhum espaço financeiro.</p>
+        <a href="{% url 'users:workspace_create' %}" class="btn btn-ff-primary btn-sm">Criar Primeiro Espaço</a>
+      </div>
     </div>
   {% endfor %}
 </div>

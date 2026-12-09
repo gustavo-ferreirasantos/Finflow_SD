@@ -4,35 +4,61 @@ from users.models import Profile
 from .models import Account, Category, Transaction
 
 
-class TransactionForm(forms.ModelForm):
+class BootstrapFormMixin:
+    def _apply_bootstrap_classes(self):
+        for name, field in self.fields.items():
+            widget = field.widget
+            if isinstance(widget, (forms.Select, forms.SelectMultiple)):
+                widget.attrs.setdefault("class", "form-select")
+            elif isinstance(widget, forms.CheckboxInput):
+                widget.attrs.setdefault("class", "form-check-input")
+            else:
+                widget.attrs.setdefault("class", "form-control")
+
+
+class TransactionForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Transaction
         fields = ["description", "value", "type", "date", "account", "category", "responsible"]
         widgets = {
-                #type="date" mostra o calendário do navegador; o format garante que a data apareça preenchida ao editar uma transação
-                "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            }
+            "description": forms.TextInput(attrs={"placeholder": "Ex: Supermercado, Salário mensal..."}),
+            "value": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
 
-
-    def __init__(self, *args, workspace = None, **kwargs):
+    def __init__(self, *args, workspace=None, **kwargs):
         super().__init__(*args, **kwargs)
-
-        # Só mostra e aceita registros do workspace ativo
         self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
         self.fields["category"].queryset = Category.objects.filter(workspace=workspace)
         self.fields["responsible"].queryset = Profile.objects.filter(workspacemember__workspace=workspace).distinct()
+        self._apply_bootstrap_classes()
 
 
-class AccountForm(forms.ModelForm):
+class AccountForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Account
         fields = ["name", "type", "initial_balance"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Ex: Nubank, Itaú, Carteira..."}),
+            "initial_balance": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._apply_bootstrap_classes()
 
 
-class CategoryForm(forms.ModelForm):
+class CategoryForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Category
         fields = ["name", "type"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Ex: Alimentação, Moradia, Freelance..."}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._apply_bootstrap_classes()
 
 
 # Formulário do Simulador Público (Regra 50/30/20)
@@ -92,7 +118,6 @@ class SimulatorForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
-        # Se algum campo de despesa ficar em branco, define como 0.00 para não quebrar o cálculo
         campos_despesa = [
             "housing_expense",
             "food_expense",
