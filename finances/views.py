@@ -133,6 +133,42 @@ class TransactionCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
 
 
 
+#UpdateView edita uma transação existente do workspace ativo
+class TransactionUpdateView(WorkspaceMixin, SuccessMessageMixin, UpdateView):
+    model = Transaction
+    form_class = TransactionForm
+    template_name = "finances/transaction_form.html"
+    success_url = reverse_lazy("finances:transaction_list")
+    success_message = "Transação “%(description)s” atualizada com sucesso."
+
+    def get_queryset(self):
+        # Isolamento: só encontra transações de contas do workspace ativo (senão, 404)
+        return Transaction.objects.filter(account__workspace=self.workspace)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar a transação. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#DeleteView exclui uma transação do workspace ativo
+class TransactionDeleteView(WorkspaceMixin, DeleteView):
+    model = Transaction
+    template_name = "finances/transaction_confirm_delete.html"
+    success_url = reverse_lazy("finances:transaction_list")
+
+    def get_queryset(self):
+        return Transaction.objects.filter(account__workspace=self.workspace)
+
+    def form_valid(self, form):
+        messages.success(self.request, f"Transação “{self.object.description}” excluída.")
+        return super().form_valid(form)
+
+
 #UpdateView atualiza uma contas existente
 class AccountListView(WorkspaceMixin, ListView):
     model = Account

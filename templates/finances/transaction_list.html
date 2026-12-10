@@ -82,6 +82,7 @@
           <th>Categoria</th>
           <th>Conta</th>
           <th class="text-end">Valor</th>
+          <th class="text-end">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -102,10 +103,14 @@
                 <span class="text-danger">- R$ {{ transaction.value|floatformat:2|intcomma }}</span>
               {% endif %}
             </td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'finances:transaction_update' transaction.pk %}" class="btn btn-ff-ghost btn-sm" title="Editar transação"><i class="bi bi-pencil"></i></a>
+              <a href="{% url 'finances:transaction_delete' transaction.pk %}" class="btn btn-ff-ghost btn-sm text-danger" title="Excluir transação"><i class="bi bi-trash"></i></a>
+            </td>
           </tr>
         {% empty %}
           <tr>
-            <td colspan="5" class="text-center py-5">
+            <td colspan="6" class="text-center py-5">
               <div class="text-muted mb-2"><i class="bi bi-inbox fs-3"></i></div>
               <p class="text-muted small mb-3">{% if has_filters %}Nenhuma transação encontrada para os filtros aplicados.{% else %}Nenhuma transação cadastrada neste espaço.{% endif %}</p>
               <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary btn-sm">
