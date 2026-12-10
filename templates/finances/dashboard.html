@@ -13,6 +13,18 @@
     </p>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'finances:budget_list' %}" class="btn btn-ff-ghost btn-sm">
+      <i class="bi bi-pie-chart me-1"></i> Orçamentos
+    </a>
+    <a href="{% url 'finances:goal_list' %}" class="btn btn-ff-ghost btn-sm">
+      <i class="bi bi-bullseye me-1"></i> Metas
+    </a>
+    <a href="{% url 'finances:recurring_list' %}" class="btn btn-ff-ghost btn-sm">
+      <i class="bi bi-arrow-repeat me-1"></i> Recorrências
+    </a>
+    <a href="{% url 'finances:card_list' %}" class="btn btn-ff-ghost btn-sm">
+      <i class="bi bi-credit-card me-1"></i> Cartões
+    </a>
     <a href="{% url 'finances:account_create' %}" class="btn btn-ff-ghost btn-sm">
       <i class="bi bi-plus-lg me-1"></i> Conta
     </a>
