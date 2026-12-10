@@ -11,6 +11,7 @@ urlpatterns = [
 
     # Transações, Contas e Categorias
     path("transacoes/", views.TransactionListView.as_view(), name="transaction_list"),
+    path("extrato/pdf/", views.ExportStatementPDFView.as_view(), name="statement_pdf"),
     path("transacoes/nova/", views.TransactionCreateView.as_view(), name="transaction_create"),
     path("transacoes/<int:pk>/editar/", views.TransactionUpdateView.as_view(), name="transaction_update"),
     path("transacoes/<int:pk>/excluir/", views.TransactionDeleteView.as_view(), name="transaction_delete"),
