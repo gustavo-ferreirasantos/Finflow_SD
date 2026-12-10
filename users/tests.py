@@ -207,11 +207,11 @@ class RemoveMemberTests(TestCase):
 
         r = self.client.get(self.url_de(self.membro_titular), follow=True)
         self.assertEqual(r.request["PATH_INFO"], self.url_detalhe())
-        self.assertTrue(any("não pode ser removido" in str(m) for m in r.context["messages"]))
+        self.assertTrue(any("não pode" in str(m).lower() and "titular" in str(m).lower() for m in r.context["messages"]))
 
         r2 = self.client.post(self.url_de(self.membro_titular), follow=True)
         self.assertEqual(r2.request["PATH_INFO"], self.url_detalhe())
-        self.assertTrue(any("não pode ser removido" in str(m) for m in r2.context["messages"]))
+        self.assertTrue(any("não pode" in str(m).lower() and "titular" in str(m).lower() for m in r2.context["messages"]))
 
         self.assertTrue(WorkspaceMember.objects.filter(pk=self.membro_titular.pk).exists())
 
@@ -226,8 +226,33 @@ class RemoveMemberTests(TestCase):
         self.client.logout()
         self.client.login(username="ana", password="senha-Forte-123")
         r2 = self.client.get(self.url_detalhe())
-        self.assertNotContains(r2, alvo)
-        self.assertNotContains(r2, "Ações")
+        # ana vê o link da própria linha como "Sair do espaço", não como remover outro
+        self.assertContains(r2, self.url_de(self.membro_ana))
+        self.assertContains(r2, "Sair do espaço")
+        self.assertNotContains(r2, self.url_de(self.membro_carlos))
+        self.assertNotContains(r2, ">Remover<")
+
+    def test_membro_pode_sair_do_proprio_workspace(self):
+        self.client.login(username="ana", password="senha-Forte-123")
+        session = self.client.session
+        session["active_workspace_id"] = str(self.ws.id)
+        session.save()
+
+        r = self.client.post(self.url_de(self.membro_ana), follow=True)
+
+        self.assertEqual(r.request["PATH_INFO"], reverse("users:workspace_list"))
+        self.assertFalse(WorkspaceMember.objects.filter(pk=self.membro_ana.pk).exists())
+        self.assertTrue(WorkspaceMember.objects.filter(pk=self.membro_carlos.pk).exists())
+        self.assertNotIn("active_workspace_id", self.client.session)
+        self.assertTrue(any("Você saiu do espaço" in str(m) for m in r.context["messages"]))
+
+    def test_titular_nao_pode_sair_do_proprio_workspace(self):
+        self.client.login(username="bia", password="senha-Forte-123")
+        r = self.client.post(self.url_de(self.membro_titular), follow=True)
+
+        self.assertEqual(r.request["PATH_INFO"], self.url_detalhe())
+        self.assertTrue(WorkspaceMember.objects.filter(pk=self.membro_titular.pk).exists())
+        self.assertTrue(any("não pode sair" in str(m).lower() for m in r.context["messages"]))
 
 
 class InviteSelfTests(TestCase):

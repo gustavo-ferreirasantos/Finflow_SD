@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Remover Membro — FinFlow{% endblock %}
+{% block title %}{% if is_self %}Sair do Espaço{% else %}Remover Membro{% endif %} — FinFlow{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -8,27 +8,39 @@
     <div class="card shadow-sm border-0 border-top border-danger border-4">
       <div class="card-body p-4 text-center">
         <div class="text-danger mb-3">
-          <i class="bi bi-person-x" style="font-size: 3rem;"></i>
+          <i class="bi {% if is_self %}bi-box-arrow-right{% else %}bi-person-x{% endif %}" style="font-size: 3rem;"></i>
         </div>
-        <h3 class="fw-bold">Remover Membro?</h3>
-        <p class="text-muted mb-1">
-          Tem certeza de que deseja remover <strong>{{ object.profile.user.username }}</strong>
-          {% if object.profile.user.email %}
-            <span class="text-muted">({{ object.profile.user.email }})</span>
-          {% endif %}
-          do espaço <strong>“{{ workspace.name }}”</strong>?
-        </p>
-        <div class="alert alert-warning text-start small">
-          <i class="bi bi-info-circle me-1"></i>
-          O acesso desta pessoa ao espaço será revogado. As contas, categorias e
-          transações do espaço serão mantidas.
-        </div>
+        {% if is_self %}
+          <h3 class="fw-bold">Sair do Espaço?</h3>
+          <p class="text-muted mb-1">
+            Tem certeza de que deseja sair do espaço <strong>“{{ workspace.name }}”</strong>?
+          </p>
+          <div class="alert alert-warning text-start small">
+            <i class="bi bi-info-circle me-1"></i>
+            Você perderá o acesso a este espaço. As contas, categorias e
+            transações do espaço serão mantidas.
+          </div>
+        {% else %}
+          <h3 class="fw-bold">Remover Membro?</h3>
+          <p class="text-muted mb-1">
+            Tem certeza de que deseja remover <strong>{{ object.profile.user.username }}</strong>
+            {% if object.profile.user.email %}
+              <span class="text-muted">({{ object.profile.user.email }})</span>
+            {% endif %}
+            do espaço <strong>“{{ workspace.name }}”</strong>?
+          </p>
+          <div class="alert alert-warning text-start small">
+            <i class="bi bi-info-circle me-1"></i>
+            O acesso desta pessoa ao espaço será revogado. As contas, categorias e
+            transações do espaço serão mantidas.
+          </div>
+        {% endif %}
 
         <form method="post">
           {% csrf_token %}
           <div class="d-flex justify-content-center gap-2 mt-4">
             <a href="{% url 'users:workspace_detail' workspace.id %}" class="btn btn-outline-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-danger">Sim, Remover Membro</button>
+            <button type="submit" class="btn btn-danger">{% if is_self %}Sim, Sair do Espaço{% else %}Sim, Remover Membro{% endif %}</button>
           </div>
         </form>
       </div>

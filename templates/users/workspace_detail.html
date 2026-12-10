@@ -37,7 +37,7 @@
           <th>E-mail</th>
           <th>Função</th>
           <th>Membro Desde</th>
-          {% if is_holder %}<th class="text-end">Ações</th>{% endif %}
+          <th class="text-end">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -53,15 +53,17 @@
               {% endif %}
             </td>
             <td><span title="{{ member.registered_at|date:'d/m/Y H:i' }}">{{ member.registered_at|naturaltime }}</span></td>
-            {% if is_holder %}
             <td class="text-end">
-              {% if member.profile_id != workspace.holder_id %}
+              {% if member.profile.user_id == request.user.id and member.profile_id != workspace.holder_id %}
+                <a href="{% url 'users:member_remove' member.pk %}" class="btn btn-sm btn-outline-danger">
+                  <i class="bi bi-box-arrow-right me-1"></i> Sair do espaço
+                </a>
+              {% elif is_holder and member.profile_id != workspace.holder_id %}
                 <a href="{% url 'users:member_remove' member.pk %}" class="btn btn-sm btn-outline-danger">
                   <i class="bi bi-person-x me-1"></i> Remover
                 </a>
               {% endif %}
             </td>
-            {% endif %}
           </tr>
         {% endfor %}
       </tbody>

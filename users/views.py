@@ -8,6 +8,7 @@ from django.contrib.auth.views import PasswordResetView, redirect_to_login
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -317,44 +318,60 @@ class WorkspaceDeleteView(LoginRequiredMixin, DeleteView):
 
 
 
-#DeleteView remove um membro do espaço — só o titular, com tela de confirmação
+#DeleteView remove um membro do espaço — titular remove outros; membro pode sair.
 class WorkspaceMemberDeleteView(LoginRequiredMixin, DeleteView):
     model = WorkspaceMember
     template_name = "users/member_confirm_delete.html"
 
     def get_queryset(self):
         if self.request.user.is_superuser:
-            return WorkspaceMember.objects.all()
+            return WorkspaceMember.objects.select_related("workspace", "profile__user")
         profile, _ = Profile.objects.get_or_create(user=self.request.user)
-        return WorkspaceMember.objects.filter(workspace__holder=profile)
+        return WorkspaceMember.objects.filter(
+            Q(profile=profile) | Q(workspace__holder=profile)
+        ).select_related("workspace", "profile__user").distinct()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        profile, _ = Profile.objects.get_or_create(user=self.request.user)
         context["workspace"] = self.object.workspace
+        context["is_self"] = self.object.profile_id == profile.id
+        context["is_holder"] = self.object.workspace.holder_id == profile.id or self.request.user.is_superuser
         return context
 
-    def _recusa_se_titular(self):
+    def _recusa_se_titular(self, is_self):
         """O titular é o dono do espaço: removê-lo deixaria o espaço órfão."""
         if self.object.profile_id != self.object.workspace.holder_id:
             return None
-        messages.error(self.request, "O titular do espaço não pode ser removido.")
+        if is_self:
+            messages.error(self.request, "Você é o titular deste espaço e não pode sair dele.")
+        else:
+            messages.error(self.request, "O titular do espaço não pode ser removido.")
         return redirect("users:workspace_detail", pk=self.object.workspace_id)
 
     def get(self, request, *args, **kwargs):
-        # Não mostra a tela de confirmação para o próprio titular.
         self.object = self.get_object()
-        return self._recusa_se_titular() or self.render_to_response(
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        is_self = self.object.profile_id == profile.id
+        return self._recusa_se_titular(is_self) or self.render_to_response(
             self.get_context_data(object=self.object)
         )
 
     def form_valid(self, form):
-        recusa = self._recusa_se_titular()
+        profile, _ = Profile.objects.get_or_create(user=self.request.user)
+        is_self = self.object.profile_id == profile.id
+        recusa = self._recusa_se_titular(is_self)
         if recusa:
             return recusa
         membro = self.object
         workspace = membro.workspace
         nome = membro.profile.user.get_username()
         membro.delete()
+        if is_self:
+            if self.request.session.get("active_workspace_id") == str(workspace.id):
+                self.request.session.pop("active_workspace_id", None)
+            messages.success(self.request, f"Você saiu do espaço “{workspace.name}”.")
+            return redirect("users:workspace_list")
         messages.success(
             self.request, f"{nome} foi removido do espaço “{workspace.name}”."
         )
