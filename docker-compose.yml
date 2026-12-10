@@ -66,7 +66,9 @@ services:
       - EMAIL_HOST
       - EMAIL_PORT
       - EMAIL_HOST_USER
+      - EMAIL_TIMEOUT
       - DEFAULT_FROM_EMAIL
+      - SITE_BASE_URL
       - EMAIL_HOST_PASSWORD_FILE=/run/secrets/email_pass
       # https://stackoverflow.com/questions/76003473/how-to-disable-debugger-warnings-about-frozen-modules-when-using-nbconvert-execu
       - PYDEVD_DISABLE_FILE_VALIDATION=1

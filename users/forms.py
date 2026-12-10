@@ -140,12 +140,22 @@ class InvitationForm(forms.ModelForm):
             'email': 'E-mail do Convidado',
         }
 
-    def __init__(self, *args, workspace=None, **kwargs):
+    def __init__(self, *args, workspace=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.workspace = workspace
+        self.user = user
 
     def clean_email(self):
         email = self.cleaned_data.get('email', '').strip().lower()
+
+        # Convite para si mesmo: bloqueia antes das outras checagens para dar
+        # uma mensagem clara. Sem esta checagem a pessoa só seria barrada
+        # pelo "já é membro", e se a conta não tiver e-mail cadastrado o
+        # convite passaria (o aceite depois recusa, mas sobraria convite
+        # pendente e um e-mail inútil).
+        if self.user is not None and self.user.email:
+            if email == self.user.email.strip().lower():
+                raise forms.ValidationError("Você não pode convidar a si mesmo.")
 
         if self.workspace:
             # Verifica se já é membro ativo deste workspace

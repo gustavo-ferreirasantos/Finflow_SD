@@ -4,7 +4,8 @@ Django settings for finflow project (projetosd_docker_2026 / Cloud ready).
 Variáveis de ambiente lidas (vêm de .env -> docker-compose.yml -> container web):
   IS_PRODUCTION, DEBUG, DOMAIN_NAME, PG_APP_USER, PG_APP_PASSWORD_FILE,
   SECRET_KEY_FILE, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD_FILE, DEFAULT_FROM_EMAIL
-Opcionais: ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, PG_HOST, PG_DB, USE_SQLITE, EMAIL_HOST, EMAIL_PORT
+Opcionais: ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, PG_HOST, PG_DB, USE_SQLITE, EMAIL_HOST,
+EMAIL_PORT, EMAIL_TIMEOUT, SITE_BASE_URL
 """
 
 import os
@@ -176,7 +177,41 @@ if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
     EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
     EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
     EMAIL_USE_TLS = True
+    # Evita prender um worker do gunicorn se o servidor SMTP não responder
+    EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT") or "10")
     DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or f"finflow@{DOMAIN_NAME}"
+
+# Remetente com nome ("FinFlow <...>") para o destinatário reconhecer o remetente
+if "<" not in DEFAULT_FROM_EMAIL:
+    DEFAULT_FROM_EMAIL = f"FinFlow <{DEFAULT_FROM_EMAIL}>"
+
+# URL canônica dos links nos e-mails (independe do host usado na requisição,
+# evitando links como http://localhost/... em mensagens reais)
+SITE_BASE_URL = (
+    os.getenv("SITE_BASE_URL")
+    or (f"https://{DOMAIN_NAME}" if IS_PRODUCTION else "http://localhost:8080")
+).rstrip("/")
+
+
+# --- Logging ------------------------------------------------------------------
+# Garante que falhas de envio de e-mail (convites, alertas) apareçam em
+# "docker compose logs web", inclusive em produção. O DEFAULT_LOGGING do Django
+# é aplicado antes deste bloco (disable_existing_loggers=False), então apenas
+# acrescentamos um handler para os loggers da aplicação.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "app": {"format": "[{levelname}] {asctime} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "app_console": {"class": "logging.StreamHandler", "formatter": "app"},
+    },
+    "loggers": {
+        "users.views": {"handlers": ["app_console"], "level": "INFO"},
+        "finances.views": {"handlers": ["app_console"], "level": "INFO"},
+    },
+}
