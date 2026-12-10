@@ -2,6 +2,7 @@ from decimal import Decimal
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower
 
 
 
@@ -53,6 +54,12 @@ class Category(models.Model):
         verbose_name = "categoria"
         verbose_name_plural = "categorias"
         ordering = ["type", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"), "workspace",
+                name="uniq_category_name_per_workspace",
+            )
+        ]
  
     def __str__(self):
         return f"{self.name} ({self.get_type_display()})"

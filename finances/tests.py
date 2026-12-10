@@ -253,6 +253,7 @@ class CategoryBudgetTests(TestCase):
             "name": "Alimentação",
             "type": "D",
             "budget_limit": "250.00",
+            "budget_month": "2026-09",
         }, follow=True)
 
         self.assertEqual(r.status_code, 200)
@@ -260,7 +261,7 @@ class CategoryBudgetTests(TestCase):
         orc = Budget.objects.get(category=cat)
         self.assertEqual(orc.workspace, self.ws)
         self.assertEqual(orc.limit_value, Decimal("250.00"))
-        self.assertEqual(orc.reference_month, date.today().replace(day=1))
+        self.assertEqual(orc.reference_month, date(2026, 9, 1))
         self.assertFalse(orc.alert_sent)
 
     def test_criar_categoria_sem_orcamento(self):
@@ -268,6 +269,7 @@ class CategoryBudgetTests(TestCase):
             "name": "Transporte",
             "type": "D",
             "budget_limit": "",
+            "budget_month": "",
         }, follow=True)
 
         self.assertEqual(r.status_code, 200)
@@ -312,6 +314,7 @@ class CategoryBudgetTests(TestCase):
             "name": "Mercado",
             "type": "D",
             "budget_limit": "50",
+            "budget_month": date.today().strftime("%Y-%m"),
         })
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "não pode ser menor do que já foi gasto neste mês")
@@ -332,8 +335,35 @@ class CategoryBudgetTests(TestCase):
             "name": "Lazer",
             "type": "D",
             "budget_limit": "200",
+            "budget_month": date.today().strftime("%Y-%m"),
         }, follow=True)
         self.assertEqual(r.status_code, 200)
         orc = Budget.objects.get(category=cat)
         self.assertEqual(orc.limit_value, Decimal("200"))
         self.assertFalse(orc.alert_sent)
+
+    def test_categoria_nome_duplicado_no_mesmo_workspace(self):
+        Category.objects.create(workspace=self.ws, name="Saúde", type="D")
+        r = self.client.post(self.url, {"name": " saúde ", "type": "D", "budget_limit": "", "budget_month": ""})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Já existe uma categoria com este nome neste espaço.")
+        self.assertEqual(Category.objects.filter(workspace=self.ws, name__iexact="saúde").count(), 1)
+
+    def test_categoria_mesmo_nome_em_workspace_diferente(self):
+        Category.objects.create(workspace=self.ws, name="Saúde", type="D")
+        outro_user, outro_ws = criar_workspace("bia_cat")
+        self.client.login(username="bia_cat", password="senha-Forte-123")
+        r = self.client.post(self.url, {"name": "Saúde", "type": "D", "budget_limit": "", "budget_month": ""}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Category.objects.filter(workspace=outro_ws, name="Saúde").exists())
+
+    def test_editar_categoria_para_nome_duplicado(self):
+        Category.objects.create(workspace=self.ws, name="Saúde", type="D")
+        cat = Category.objects.create(workspace=self.ws, name="Lazer", type="D")
+        r = self.client.post(reverse("finances:category_update", kwargs={"pk": cat.pk}), {
+            "name": "saúde", "type": "D", "budget_limit": "", "budget_month": "",
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Já existe uma categoria com este nome neste espaço.")
+        cat.refresh_from_db()
+        self.assertEqual(cat.name, "Lazer")

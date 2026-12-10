@@ -112,14 +112,20 @@ class CategoryForm(BootstrapFormMixin, forms.ModelForm):
                 decimal_places=2,
                 min_value=Decimal("0.01"),
                 error_messages={"min_value": "O valor deve ser maior que zero."},
-                help_text=(
-                    "Opcional. Deixe em branco para não criar orçamento. "
-                    "Vale para o mês atual."
-                ),
+                help_text="Opcional. Deixe em branco para não criar orçamento.",
                 widget=forms.NumberInput(attrs={"placeholder": "Ex: 500.00", "step": "0.01"}),
             )
+            self.fields["budget_month"] = forms.DateField(
+                label="Mês de referência do orçamento",
+                required=False,
+                input_formats=["%Y-%m"],
+                widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+                error_messages={"invalid": "Informe o mês no formato AAAA-MM."},
+                help_text="Mês ao qual o orçamento se aplica.",
+            )
+            hoje = date.today().replace(day=1)
+            self.fields["budget_month"].initial = hoje
             if self.instance and self.instance.pk and workspace is not None:
-                hoje = date.today()
                 orcamento = Budget.objects.filter(
                     workspace=workspace,
                     category=self.instance,
@@ -138,25 +144,46 @@ class CategoryForm(BootstrapFormMixin, forms.ModelForm):
                 )
                 if orcamento:
                     self.initial["budget_limit"] = orcamento.limit_value
+                    self.initial["budget_month"] = orcamento.reference_month
                 if self._gasto_mes > 0:
                     self.fields["budget_limit"].help_text = (
-                        f"Vale para o mês atual. Já gasto neste mês: R$ {self._gasto_mes:.2f}."
+                        f"Opcional. Já gasto neste mês: R$ {self._gasto_mes:.2f}."
                     )
         self._apply_bootstrap_classes()
 
     def clean(self):
         cleaned = super().clean()
+        nome = (cleaned.get("name") or "").strip()
+        if nome:
+            cleaned["name"] = nome
+            if self._workspace is not None:
+                duplicada = Category.objects.filter(
+                    workspace=self._workspace,
+                    name__iexact=nome,
+                ).exclude(pk=self.instance.pk).exists()
+                if duplicada:
+                    self.add_error("name", "Já existe uma categoria com este nome neste espaço.")
+
         limite = cleaned.get("budget_limit")
-        if "budget_limit" in self.fields and limite is not None:
+        mes = cleaned.get("budget_month")
+        if "budget_limit" in self.fields:
             if cleaned.get("type") != "D":
                 # Categoria de receita não usa orçamento; ignora o valor para
                 # permitir alternar tipo na tela sem perder o preenchimento.
                 cleaned["budget_limit"] = None
-            elif self.instance and self.instance.pk and self._gasto_mes is not None:
-                if limite < self._gasto_mes:
-                    raise forms.ValidationError(
-                        f"O orçamento não pode ser menor do que já foi gasto neste mês (R$ {self._gasto_mes:.2f})."
-                    )
+                cleaned["budget_month"] = None
+            else:
+                if limite is not None and not mes:
+                    self.add_error("budget_month", "Informe o mês de referência do orçamento.")
+                if mes:
+                    mes = mes.replace(day=1)
+                    cleaned["budget_month"] = mes
+                if limite is not None and mes and self.instance and self.instance.pk and self._gasto_mes is not None:
+                    hoje = date.today()
+                    if mes.year == hoje.year and mes.month == hoje.month and limite < self._gasto_mes:
+                        raise forms.ValidationError(
+                            f"O orçamento não pode ser menor do que já foi gasto neste mês (R$ {self._gasto_mes:.2f})."
+                        )
         return cleaned
 
 

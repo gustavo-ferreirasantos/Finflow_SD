@@ -487,23 +487,25 @@ class CategoryCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["with_budget"] = True
+        kwargs["workspace"] = self.workspace
         return kwargs
 
     def form_valid(self, form):
         form.instance.workspace = self.workspace
         response = super().form_valid(form)
         limite = form.cleaned_data.get("budget_limit")
-        if limite:
+        mes = form.cleaned_data.get("budget_month")
+        if limite and mes:
             Budget.objects.create(
                 workspace=self.workspace,
                 category=self.object,
                 limit_value=limite,
-                reference_month=date.today().replace(day=1),
+                reference_month=mes,
                 alert_sent=False,
             )
             messages.success(
                 self.request,
-                f"Orçamento de R$ {limite:,.2f} criado para “{self.object.name}” neste mês.",
+                f"Orçamento de R$ {limite:,.2f} criado para “{self.object.name}” em {mes:%m/%Y}.",
             )
         return response
 
@@ -535,44 +537,44 @@ class CategoryUpdateView(WorkspaceMixin, SuccessMessageMixin, UpdateView):
         if "budget_limit" not in form.cleaned_data:
             return response
         limite = form.cleaned_data.get("budget_limit")
-        hoje = date.today()
+        mes = form.cleaned_data.get("budget_month")
+        if limite is None or mes is None:
+            return response
         orcamento = Budget.objects.filter(
             workspace=self.workspace,
             category=self.object,
-            reference_month__year=hoje.year,
-            reference_month__month=hoje.month,
+            reference_month__year=mes.year,
+            reference_month__month=mes.month,
         ).first()
-        if limite is None:
-            if orcamento:
-                orcamento.delete()
+        if orcamento:
+            if orcamento.limit_value != limite:
+                gasto = (
+                    Transaction.objects.filter(
+                        account__workspace=self.workspace,
+                        category=self.object,
+                        type="D",
+                        date__year=mes.year,
+                        date__month=mes.month,
+                    ).aggregate(total=Sum("value"))["total"]
+                    or Decimal("0.00")
+                )
+                orcamento.limit_value = limite
+                orcamento.alert_sent = gasto >= limite
+                orcamento.alert_80_sent = gasto >= (limite * Decimal("0.8"))
+                orcamento.alert_100_sent = gasto >= limite
+                orcamento.save(update_fields=["limit_value", "alert_sent", "alert_80_sent", "alert_100_sent"])
         else:
-            if orcamento:
-                if orcamento.limit_value != limite:
-                    gasto = (
-                        Transaction.objects.filter(
-                            account__workspace=self.workspace,
-                            category=self.object,
-                            type="D",
-                            date__year=hoje.year,
-                            date__month=hoje.month,
-                        ).aggregate(total=Sum("value"))["total"]
-                        or Decimal("0.00")
-                    )
-                    orcamento.limit_value = limite
-                    orcamento.alert_sent = gasto >= limite
-                    orcamento.save(update_fields=["limit_value", "alert_sent"])
-            else:
-                Budget.objects.create(
-                    workspace=self.workspace,
-                    category=self.object,
-                    limit_value=limite,
-                    reference_month=date.today().replace(day=1),
-                    alert_sent=False,
-                )
-                messages.success(
-                    self.request,
-                    f"Orçamento de R$ {limite:,.2f} criado para “{self.object.name}” neste mês.",
-                )
+            Budget.objects.create(
+                workspace=self.workspace,
+                category=self.object,
+                limit_value=limite,
+                reference_month=mes,
+                alert_sent=False,
+            )
+            messages.success(
+                self.request,
+                f"Orçamento de R$ {limite:,.2f} criado para “{self.object.name}” em {mes:%m/%Y}.",
+            )
         return response
 
     def form_invalid(self, form):
