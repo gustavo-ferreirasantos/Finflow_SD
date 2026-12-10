@@ -1,7 +1,8 @@
+from datetime import date
 from decimal import Decimal
 from django import forms
 from users.models import Profile
-from .models import Account, Budget, Category, RecurringTransaction, Transaction
+from .models import Account, Budget, Category, FinancialGoal, RecurringTransaction, Transaction
 
 
 class BootstrapFormMixin:
@@ -226,3 +227,41 @@ class RecurringTransactionForm(BootstrapFormMixin, forms.ModelForm):
         if category and type_ and category.type != type_:
             self.add_error("category", "O tipo da categoria não corresponde ao tipo da transação.")
         return cleaned
+
+
+class FinancialGoalForm(BootstrapFormMixin, forms.ModelForm):
+    """Meta financeira do workspace ativo (o valor atual começa em zero)."""
+
+    class Meta:
+        model = FinancialGoal
+        fields = ["name", "target_value", "deadline"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Ex: Viagem, Reserva de emergência..."}),
+            "target_value": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+            "deadline": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, workspace=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.workspace = workspace
+        self._apply_bootstrap_classes()
+
+    def clean_deadline(self):
+        deadline = self.cleaned_data["deadline"]
+        if deadline < date.today():
+            raise forms.ValidationError("O prazo não pode estar no passado.")
+        return deadline
+
+
+class GoalDepositForm(BootstrapFormMixin, forms.Form):
+    """Aporte em uma meta financeira."""
+    amount = forms.DecimalField(
+        label="Valor do aporte (R$)",
+        max_digits=12, decimal_places=2, min_value=Decimal("0.01"),
+        error_messages={"min_value": "O valor deve ser maior que zero."},
+        widget=forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._apply_bootstrap_classes()
