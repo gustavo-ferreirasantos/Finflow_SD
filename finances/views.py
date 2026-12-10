@@ -1,8 +1,6 @@
-import json
 import logging
 from datetime import date
 from decimal import Decimal
-from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.contrib import messages
@@ -41,6 +39,7 @@ from .models import (
     Invoice,
 )
 from users.utils import get_active_workspace
+from .services import get_exchange_rates, converter_de_brl
 
 logger = logging.getLogger(__name__)
 
@@ -705,8 +704,20 @@ class DashboardView(WorkspaceMixin, TemplateView):
                 "largura_barra": min(int(perc_meta), 100),
             })
 
+        # Patrimônio convertido para Dólar, Euro e Bitcoin (cotações vêm do cache, sem bater na API toda hora)
+        fx = get_exchange_rates()
+        cot = fx["cotacoes"]
+        patrimonio_convertido = {
+            "usd": converter_de_brl(patrimonio_liquido, cot["USDBRL"]["bid"]),
+            "eur": converter_de_brl(patrimonio_liquido, cot["EURBRL"]["bid"]),
+            "btc": converter_de_brl(patrimonio_liquido, cot["BTCBRL"]["bid"], casas=6),
+        }
+
         context.update({
             "patrimonio_liquido": patrimonio_liquido,
+            "patrimonio_convertido": patrimonio_convertido,
+            "fonte_cotacao": fx["fonte"],
+            "cotacao_obtida_em": fx["obtida_em"],
             "saldo_inicial_contas": saldo_inicial_contas,
             "receitas_mes": receitas_mes,
             "despesas_mes": despesas_mes,
@@ -825,79 +836,41 @@ class SimulatorView(TemplateView):
         return render(request, self.template_name, {"form": form, "resultado": resultado})
 
 
-# Consulta de Cotações em Tempo Real via AwesomeAPI 
+# Consulta de Cotações (Dólar, Euro, Bitcoin). A busca/cache fica em finances/services.py
 class CurrencyQuoteView(TemplateView):
     template_name = "finances/currency_quotes.html"
-    API_URL = "https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,BTC-BRL"
+
+    MOEDAS_CONFIG = [
+        ("USDBRL", "Dólar Comercial (USD)", "bi-currency-dollar", "success"),
+        ("EURBRL", "Euro (EUR)", "bi-currency-euro", "primary"),
+        ("BTCBRL", "Bitcoin (BTC)", "bi-currency-bitcoin", "warning"),
+    ]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        usando_fallback = False
-
-        dados_padrao = {
-            "USDBRL": {
-                "code": "USD",
-                "name": "Dólar Americano / Real Brasileiro",
-                "bid": "5.65",
-                "high": "5.70",
-                "low": "5.61",
-                "pctChange": "0.35",
-                "create_date": "Cotação de referência (modo offline)",
-            },
-            "EURBRL": {
-                "code": "EUR",
-                "name": "Euro / Real Brasileiro",
-                "bid": "6.15",
-                "high": "6.20",
-                "low": "6.11",
-                "pctChange": "-0.18",
-                "create_date": "Cotação de referência (modo offline)",
-            },
-            "BTCBRL": {
-                "code": "BTC",
-                "name": "Bitcoin / Real Brasileiro",
-                "bid": "385400.00",
-                "high": "391000.00",
-                "low": "379500.00",
-                "pctChange": "1.82",
-                "create_date": "Cotação de referência (modo offline)",
-            },
-        }
-
-        try:
-            req = Request(self.API_URL, headers={"User-Agent": "FinFlow-DjangoApp/1.0"})
-            with urlopen(req, timeout=5) as response:
-                dados_api = json.loads(response.read().decode("utf-8"))
-        except Exception:
-            # Se falhar conexão, DNS, timeout ou limite de requisições, usa os valores de segurança
-            dados_api = dados_padrao
-            usando_fallback = True
-
-        moedas_config = [
-            ("USDBRL", "Dólar Comercial (USD)", "bi-currency-dollar", "success"),
-            ("EURBRL", "Euro (EUR)", "bi-currency-euro", "primary"),
-            ("BTCBRL", "Bitcoin (BTC)", "bi-currency-bitcoin", "warning"),
-        ]
+        # Botão "Atualizar Cotações" passa ?atualizar=1 para buscar direto na API
+        forcar = self.request.GET.get("atualizar") == "1"
+        fx = get_exchange_rates(forcar_atualizacao=forcar)
 
         cotacoes = []
-        for chave, titulo, icone, cor in moedas_config:
-            item = dados_api.get(chave) or dados_padrao[chave]
-            variacao = float(item.get("pctChange", 0))
+        for chave, titulo, icone, cor in self.MOEDAS_CONFIG:
+            item = fx["cotacoes"][chave]
+            variacao = Decimal(str(item.get("pctChange") or "0"))
             cotacoes.append({
                 "codigo": item.get("code", chave[:3]),
                 "titulo": titulo,
                 "icone": icone,
                 "cor": cor,
-                "compra": Decimal(str(item.get("bid", "0"))),
-                "maxima": Decimal(str(item.get("high", "0"))),
-                "minima": Decimal(str(item.get("low", "0"))),
+                "compra": Decimal(str(item.get("bid") or "0")),
+                "maxima": Decimal(str(item.get("high") or "0")),
+                "minima": Decimal(str(item.get("low") or "0")),
                 "variacao": variacao,
                 "em_alta": variacao >= 0,
-                "atualizado_em": item.get("create_date", ""),
             })
 
         context["cotacoes"] = cotacoes
-        context["usando_fallback"] = usando_fallback
+        context["fonte_cotacao"] = fx["fonte"]
+        context["cotacao_obtida_em"] = fx["obtida_em"]
         return context
 
 

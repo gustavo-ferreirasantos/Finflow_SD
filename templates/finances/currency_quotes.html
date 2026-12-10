@@ -13,16 +13,16 @@
       Acompanhe a variação do Dólar, Euro e Bitcoin em relação ao Real (BRL) via AwesomeAPI.
     </p>
   </div>
-  <a href="{% url 'finances:currency_quotes' %}" class="btn btn-outline-primary btn-sm">
+  <a href="{% url 'finances:currency_quotes' %}?atualizar=1" class="btn btn-outline-primary btn-sm">
     <i class="bi bi-arrow-clockwise me-1"></i> Atualizar Cotações
   </a>
 </div>
 
-{% if usando_fallback %}
+{% if fonte_cotacao == "ultima" %}
   <div class="alert alert-warning d-flex align-items-center shadow-sm mb-4" role="alert">
     <i class="bi bi-wifi-off fs-5 me-2"></i>
     <div>
-      <strong>Modo de contingência ativo:</strong> Não foi possível conectar à AwesomeAPI no momento. Exibindo valores de referência salvos localmente.
+      <strong>AwesomeAPI fora do ar.</strong> Mostrando a última cotação obtida, {{ cotacao_obtida_em|naturaltime }}.
     </div>
   </div>
 {% endif %}
@@ -77,7 +77,8 @@
           </div>
 
           <div class="text-muted small text-end">
-            <i class="bi bi-clock me-1"></i> {{ item.atualizado_em }}
+            <i class="bi bi-clock me-1"></i>
+            {% if cotacao_obtida_em %}Atualizado {{ cotacao_obtida_em|naturaltime }}{% else %}Valor de referência{% endif %}
           </div>
         </div>
       </div>

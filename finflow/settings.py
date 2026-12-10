@@ -162,6 +162,17 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
+# --- Cache ---------------------------------------------------------------------
+# Usado pelas cotações (finances/services.py). Cache em arquivo porque o gunicorn
+# roda com 2 workers e os dois enxergam o mesmo diretório; não precisa de tabela no banco.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": os.getenv("CACHE_DIR", "/tmp/finflow_cache"),
+    }
+}
+
+
 # --- Autenticação -------------------------------------------------------------------
 LOGIN_REDIRECT_URL = 'finances:dashboard'
 LOGOUT_REDIRECT_URL = 'login'
