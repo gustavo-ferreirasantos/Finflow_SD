@@ -41,6 +41,9 @@
               <a href="{% url 'finances:invoice_list' card.pk %}" class="btn btn-ff-ghost btn-sm" title="Ver faturas">
                 <i class="bi bi-receipt me-1"></i> Faturas
               </a>
+              <a href="{% url 'finances:card_delete' card.pk %}" class="btn btn-ff-ghost btn-sm text-danger" title="Excluir cartão">
+                <i class="bi bi-trash"></i>
+              </a>
             </td>
           </tr>
         {% empty %}
