@@ -651,7 +651,9 @@ class CurrencyQuoteView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        fx = get_exchange_rates()
+        # Botão "Atualizar Cotações" passa ?atualizar=1 para buscar direto na API
+        forcar = self.request.GET.get("atualizar") == "1"
+        fx = get_exchange_rates(forcar_atualizacao=forcar)
 
         cotacoes = []
         for chave, titulo, icone, cor in self.MOEDAS_CONFIG:

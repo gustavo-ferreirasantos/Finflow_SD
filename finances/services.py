@@ -90,25 +90,35 @@ def _cache_set(chave, valor, timeout):
         logger.warning("Falha ao gravar o cache de cotações (%s)", chave)
 
 
-def get_exchange_rates():
+def _cache_delete(chave):
+    try:
+        cache.delete(chave)
+    except Exception:
+        logger.warning("Falha ao limpar o cache de cotações (%s)", chave)
+
+
+def get_exchange_rates(forcar_atualizacao=False):
     """
     Devolve um dict:
         {"cotacoes": {"USDBRL": {...}, ...}, "fonte": "cache|api|ultima|padrao", "obtida_em": datetime|None}
+    Se forcar_atualizacao=True, pula o cache e o cooldown e tenta buscar direto na API.
     Nunca levanta exceção.
     """
     try:
-        # 1) Cache ainda válido
-        pacote = _cache_get(CHAVE_CACHE)
-        if pacote:
-            return {**pacote, "fonte": "cache"}
+        # 1) Cache ainda válido (ignorado quando o usuário clica em "Atualizar Cotações")
+        if not forcar_atualizacao:
+            pacote = _cache_get(CHAVE_CACHE)
+            if pacote:
+                return {**pacote, "fonte": "cache"}
 
-        # 2) Tenta a API, a menos que ela tenha falhado nos últimos 60s
-        if not _cache_get(CHAVE_COOLDOWN):
+        # 2) Tenta a API (direto se forçado, ou respeitando o cooldown de 60s)
+        if forcar_atualizacao or not _cache_get(CHAVE_COOLDOWN):
             try:
                 cotacoes = _buscar_na_api()
                 pacote = {"cotacoes": cotacoes, "obtida_em": timezone.now()}
                 _cache_set(CHAVE_CACHE, pacote, FX_CACHE_TTL)
                 _cache_set(CHAVE_ULTIMA, pacote, None)  # None = não expira
+                _cache_delete(CHAVE_COOLDOWN)
                 return {**pacote, "fonte": "api"}
             except Exception as erro:
                 logger.warning("AwesomeAPI indisponível: %s", erro)
