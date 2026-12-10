@@ -20,7 +20,10 @@ from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from users.models import Workspace
-from .forms import TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm
+from .forms import (
+    TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm,
+    BudgetForm, RecurringTransactionForm,
+)
 from .models import (
     Transaction,
     Account,
@@ -693,3 +696,117 @@ class CurrencyQuoteView(TemplateView):
         context["cotacoes"] = cotacoes
         context["usando_fallback"] = usando_fallback
         return context
+
+
+#ListView exibe os orçamentos do workspace ativo, com o quanto já foi gasto no mês
+class BudgetListView(WorkspaceMixin, ListView):
+    model = Budget
+    template_name = "finances/budget_list.html"
+    context_object_name = "budgets"
+    paginate_by = 10
+
+    def get_queryset(self):
+        return Budget.objects.filter(workspace=self.workspace).select_related("category")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for budget in context["budgets"]:
+            spent = Transaction.objects.filter(
+                account__workspace=self.workspace,
+                category=budget.category,
+                type="D",
+                date__year=budget.reference_month.year,
+                date__month=budget.reference_month.month,
+            ).aggregate(t=Sum("value"))["t"] or Decimal("0")
+            budget.spent = spent
+            budget.percent = int(spent / budget.limit_value * 100) if budget.limit_value else 0
+            budget.bar_percent = min(budget.percent, 100)
+        return context
+
+
+#CreateView cria um orçamento no workspace ativo
+class BudgetCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
+    model = Budget
+    form_class = BudgetForm
+    template_name = "finances/budget_form.html"
+    success_url = reverse_lazy("finances:budget_list")
+    success_message = "Orçamento de “%(category)s” cadastrado com sucesso."
+
+    def get(self, request, *args, **kwargs):
+        if not Category.objects.filter(workspace=self.workspace, type="D").exists():
+            messages.warning(request, "Cadastre antes uma categoria de despesa para criar orçamentos.")
+            return redirect("finances:category_create")
+        return super().get(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar o orçamento. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#DeleteView exclui um orçamento do workspace ativo
+class BudgetDeleteView(WorkspaceMixin, DeleteView):
+    model = Budget
+    template_name = "finances/budget_confirm_delete.html"
+    success_url = reverse_lazy("finances:budget_list")
+
+    def get_queryset(self):
+        return Budget.objects.filter(workspace=self.workspace).select_related("category")
+
+    def form_valid(self, form):
+        messages.success(self.request, f"Orçamento de “{self.object.category.name}” excluído.")
+        return super().form_valid(form)
+
+
+#ListView exibe as transações recorrentes do workspace ativo
+class RecurringListView(WorkspaceMixin, ListView):
+    model = RecurringTransaction
+    template_name = "finances/recurring_list.html"
+    context_object_name = "recurrings"
+    paginate_by = 10
+
+    def get_queryset(self):
+        return RecurringTransaction.objects.filter(workspace=self.workspace).select_related("account", "category")
+
+
+#CreateView cria uma transação recorrente no workspace ativo
+class RecurringCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
+    model = RecurringTransaction
+    form_class = RecurringTransactionForm
+    template_name = "finances/recurring_form.html"
+    success_url = reverse_lazy("finances:recurring_list")
+    success_message = "Recorrência “%(description)s” cadastrada com sucesso."
+
+    def get(self, request, *args, **kwargs):
+        if not Account.objects.filter(workspace=self.workspace).exists():
+            return redirect("finances:account_create")
+        if not Category.objects.filter(workspace=self.workspace).exists():
+            return redirect("finances:category_create")
+        return super().get(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar a recorrência. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#DeleteView exclui uma transação recorrente do workspace ativo
+class RecurringDeleteView(WorkspaceMixin, DeleteView):
+    model = RecurringTransaction
+    template_name = "finances/recurring_confirm_delete.html"
+    success_url = reverse_lazy("finances:recurring_list")
+
+    def get_queryset(self):
+        return RecurringTransaction.objects.filter(workspace=self.workspace)
+
+    def form_valid(self, form):
+        messages.success(self.request, f"Recorrência “{self.object.description}” excluída.")
+        return super().form_valid(form)

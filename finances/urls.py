@@ -23,4 +23,12 @@ urlpatterns = [
     path("categorias/nova/", views.CategoryCreateView.as_view(), name="category_create"),
     path("categorias/<int:pk>/editar/", views.CategoryUpdateView.as_view(), name="category_update"),
     path("categorias/<int:pk>/excluir/", views.CategoryDeleteView.as_view(), name="category_delete"),
+
+    # Orçamentos e Recorrências
+    path("orcamentos/", views.BudgetListView.as_view(), name="budget_list"),
+    path("orcamentos/novo/", views.BudgetCreateView.as_view(), name="budget_create"),
+    path("orcamentos/<int:pk>/excluir/", views.BudgetDeleteView.as_view(), name="budget_delete"),
+    path("recorrencias/", views.RecurringListView.as_view(), name="recurring_list"),
+    path("recorrencias/nova/", views.RecurringCreateView.as_view(), name="recurring_create"),
+    path("recorrencias/<int:pk>/excluir/", views.RecurringDeleteView.as_view(), name="recurring_delete"),
 ]
