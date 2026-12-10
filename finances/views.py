@@ -9,9 +9,11 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
-from django.views.generic import CreateView, ListView, DeleteView, UpdateView, TemplateView, View
+from django.views.generic import CreateView, ListView, DeleteView, UpdateView, TemplateView, View, FormView
 from django.utils.html import escape
-from django.db.models import ProtectedError, Sum
+from django.db import transaction as db_transaction
+from django.db.models import F, ProtectedError, Sum
+from django.shortcuts import get_object_or_404
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -22,7 +24,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from users.models import Workspace
 from .forms import (
     TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm,
-    BudgetForm, RecurringTransactionForm,
+    BudgetForm, RecurringTransactionForm, FinancialGoalForm, GoalDepositForm,
 )
 from .models import (
     Transaction,
@@ -810,3 +812,75 @@ class RecurringDeleteView(WorkspaceMixin, DeleteView):
     def form_valid(self, form):
         messages.success(self.request, f"Recorrência “{self.object.description}” excluída.")
         return super().form_valid(form)
+
+
+#ListView exibe as metas financeiras do workspace ativo, com o progresso de cada uma
+class GoalListView(WorkspaceMixin, ListView):
+    model = FinancialGoal
+    template_name = "finances/goal_list.html"
+    context_object_name = "goals"
+    paginate_by = 10
+
+    def get_queryset(self):
+        return FinancialGoal.objects.filter(workspace=self.workspace)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for goal in context["goals"]:
+            goal.percent = int(goal.current_value / goal.target_value * 100) if goal.target_value else 0
+            goal.bar_percent = min(goal.percent, 100)
+        return context
+
+
+#CreateView cria uma meta financeira no workspace ativo
+class GoalCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
+    model = FinancialGoal
+    form_class = FinancialGoalForm
+    template_name = "finances/goal_form.html"
+    success_url = reverse_lazy("finances:goal_list")
+    success_message = "Meta “%(name)s” cadastrada com sucesso."
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar a meta. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#FormView registra um aporte, somando o valor ao current_value da meta
+class GoalDepositView(WorkspaceMixin, FormView):
+    form_class = GoalDepositForm
+    template_name = "finances/goal_deposit_form.html"
+    success_url = reverse_lazy("finances:goal_list")
+
+    def dispatch(self, request, *args, **kwargs):
+        # Isolamento: a meta precisa pertencer ao workspace ativo (senão, 404)
+        if request.user.is_authenticated:
+            workspace = get_active_workspace(request)
+            if workspace is not None:
+                self.goal = get_object_or_404(FinancialGoal, pk=kwargs["pk"], workspace=workspace)
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["goal"] = self.goal
+        return context
+
+    def form_valid(self, form):
+        amount = form.cleaned_data["amount"]
+        with db_transaction.atomic():
+            # F() soma no banco, evitando perder aportes simultâneos
+            FinancialGoal.objects.filter(pk=self.goal.pk).update(current_value=F("current_value") + amount)
+        self.goal.refresh_from_db()
+        if self.goal.current_value >= self.goal.target_value:
+            messages.success(self.request, f"Aporte registrado. Parabéns, a meta “{self.goal.name}” foi atingida!")
+        else:
+            messages.success(self.request, f"Aporte de R$ {amount} registrado na meta “{self.goal.name}”.")
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível registrar o aporte. Corrija os campos destacados.")
+        return super().form_invalid(form)

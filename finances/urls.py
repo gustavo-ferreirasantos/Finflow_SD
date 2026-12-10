@@ -31,4 +31,9 @@ urlpatterns = [
     path("recorrencias/", views.RecurringListView.as_view(), name="recurring_list"),
     path("recorrencias/nova/", views.RecurringCreateView.as_view(), name="recurring_create"),
     path("recorrencias/<int:pk>/excluir/", views.RecurringDeleteView.as_view(), name="recurring_delete"),
+
+    # Metas financeiras
+    path("metas/", views.GoalListView.as_view(), name="goal_list"),
+    path("metas/nova/", views.GoalCreateView.as_view(), name="goal_create"),
+    path("metas/<int:pk>/aportar/", views.GoalDepositView.as_view(), name="goal_deposit"),
 ]
