@@ -317,6 +317,17 @@
                 Cotações
               </a>
             </li>
+            <li class="nav-item dropdown">
+              <a class="nav-link ff-nav-link dropdown-toggle {% if 'budget' in url_name or 'goal' in url_name or 'recurring' in url_name or 'card' in url_name or 'invoice' in url_name %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                Planejamento
+              </a>
+              <ul class="dropdown-menu border-0 shadow-sm">
+                <li><a class="dropdown-item small py-2" href="{% url 'finances:budget_list' %}">Orçamentos</a></li>
+                <li><a class="dropdown-item small py-2" href="{% url 'finances:goal_list' %}">Metas</a></li>
+                <li><a class="dropdown-item small py-2" href="{% url 'finances:recurring_list' %}">Recorrências</a></li>
+                <li><a class="dropdown-item small py-2" href="{% url 'finances:card_list' %}">Cartões e faturas</a></li>
+              </ul>
+            </li>
             {% endif %}
           </ul>
 
