@@ -42,6 +42,17 @@
       <div class="h4 fw-bold ff-tabular mb-1 {% if patrimonio_liquido < 0 %}text-danger{% else %}text-dark{% endif %}">
         R$ {{ patrimonio_liquido|floatformat:2|intcomma }}
       </div>
+      <!-- Patrimônio convertido (verde = cotação atual, amarelo = fallback) -->
+      <div class="small text-muted ff-tabular mb-1">
+        <a href="{% url 'finances:currency_quotes' %}"
+           class="text-decoration-none {% if fonte_cotacao == 'cache' or fonte_cotacao == 'api' %}text-success{% else %}text-warning{% endif %}"
+           data-bs-toggle="tooltip"
+           title="{% if cotacao_obtida_em %}Cotação de {{ cotacao_obtida_em|naturaltime }}{% else %}Cotação de referência (API indisponível){% endif %}">
+          <i class="bi bi-currency-exchange"></i></a>
+        US$ {{ patrimonio_convertido.usd|floatformat:2|intcomma }} |
+        € {{ patrimonio_convertido.eur|floatformat:2|intcomma }} |
+        BTC {{ patrimonio_convertido.btc|floatformat:6 }}
+      </div>
       <span class="text-muted" style="font-size: 0.75rem;">Saldo total acumulado</span>
     </div>
   </div>
@@ -245,4 +256,13 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Ativa os tooltips do Bootstrap (ícone de câmbio do patrimônio)
+  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+    new bootstrap.Tooltip(el);
+  });
+</script>
 {% endblock %}
