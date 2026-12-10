@@ -1,14 +1,23 @@
+import logging
+
+from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.views import PasswordResetView, redirect_to_login
 from django.contrib.messages.views import SuccessMessageMixin
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse_lazy
+from django.template.loader import render_to_string
+from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from .forms import InvitationForm, ProfileEditForm, UserRegisterForm, WorkspaceForm
 from .models import Invitation, Profile, Workspace, WorkspaceMember
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -22,6 +31,15 @@ class RegisterView(SuccessMessageMixin, CreateView):
     def form_invalid(self, form):
         messages.error(self.request, "Erro ao realizar cadastro. Verifique os campos destacados.")
         return super().form_invalid(form)
+
+
+
+
+#Recuperação de senha com e-mail em HTML (alternativa ao template de texto padrão)
+class SitePasswordResetView(PasswordResetView):
+    email_template_name = "registration/password_reset_email.txt"
+    html_email_template_name = "registration/password_reset_email.html"
+    title = "Recuperar Senha"
 
 
 
@@ -151,16 +169,40 @@ class InviteMemberView(LoginRequiredMixin, CreateView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["workspace"] = self.get_workspace()
+        kwargs["user"] = self.request.user
         return kwargs
 
     def form_valid(self, form):
         workspace = self.get_workspace()
         form.instance.workspace = workspace
         response = super().form_valid(form)
-        accept_url = self.request.build_absolute_uri(
-            reverse_lazy("users:accept_invitation", kwargs={"token": self.object.token})
-        )
-        messages.success(self.request, f"Convite criado para {self.object.email}! Link: {accept_url}")
+        accept_url = f"{settings.SITE_BASE_URL}{reverse('users:accept_invitation', kwargs={'token': self.object.token})}"
+        subject = f'Convite para o espaço "{workspace.name}"'
+        context = {
+            "inviter": self.request.user.get_username(),
+            "workspace_name": workspace.name,
+            "accept_url": accept_url,
+            "site_base_url": settings.SITE_BASE_URL,
+        }
+        try:
+            email = EmailMultiAlternatives(
+                subject,
+                render_to_string("users/invitation_email.txt", context),
+                None,
+                [self.object.email],
+            )
+            email.attach_alternative(render_to_string("users/invitation_email.html", context), "text/html")
+            email.send()
+            messages.success(self.request, f"Convite enviado para {self.object.email}.")
+        except Exception:
+            logger.exception(
+                "Falha ao enviar convite para %s (espaco=%s)", self.object.email, workspace.pk
+            )
+            messages.warning(
+                self.request,
+                f"Convite criado, mas o e-mail não pôde ser enviado. "
+                f"Compartilhe o link manualmente: {accept_url}",
+            )
         return response
 
     def get_success_url(self):
@@ -172,7 +214,7 @@ class InviteMemberView(LoginRequiredMixin, CreateView):
         return context
 
     def form_invalid(self, form):
-        messages.error(self.request, "Não foi possível enviar o convite. Verifique o e-mail.")
+        messages.error(self.request, "Não foi possível gerar o convite. Corrija os campos destacados.")
         return super().form_invalid(form)
 
 
@@ -182,9 +224,47 @@ class InviteMemberView(LoginRequiredMixin, CreateView):
 class AcceptInvitationView(LoginRequiredMixin, View):
     def get(self, request, token):
         profile, _ = Profile.objects.get_or_create(user=request.user)
-        invitation = get_object_or_404(Invitation, token=token, status="P")
+        invitation = get_object_or_404(Invitation, token=token)
+        is_member = WorkspaceMember.objects.filter(
+            workspace=invitation.workspace, profile=profile
+        ).exists()
+
+        if invitation.status == "A":
+            if is_member:
+                messages.info(request, f"Você já é membro do espaço “{invitation.workspace.name}”.")
+                return redirect("finances:transaction_list")
+            messages.error(request, "Este convite já foi utilizado.")
+            return redirect("users:workspace_list")
+
+        if invitation.status != "P":
+            messages.error(request, "Este convite não está mais válido.")
+            return redirect("users:workspace_list")
+
+        # O convite é pessoal: só quem recebeu o e-mail pode aceitá-lo.
+        # Sem esta checagem, qualquer pessoa logada consome o convite e o
+        # convidado de verdade fica com o link quebrado (404).
+        invited_email = (invitation.email or "").strip().lower()
+        current_email = (request.user.email or "").strip().lower()
+        if not current_email:
+            messages.error(request, "Defina um e-mail no seu perfil para aceitar este convite.")
+            return redirect("users:profile")
+        if current_email != invited_email:
+            # Conta errada: em vez de só recusar, sai da sessão atual e leva
+            # direto para o login já apontando de volta para o convite. Assim o
+            # convidado não precisa reabrir o link do e-mail depois de trocar
+            # de conta. A mensagem vem depois do logout, que limpa a sessão.
+            logout(request)
+            messages.error(
+                request,
+                f"Este convite foi enviado para {invitation.email}. "
+                "Entre com essa conta para aceitar o convite.",
+            )
+            return redirect_to_login(request.get_full_path())
+
         with transaction.atomic():
-            WorkspaceMember.objects.get_or_create(workspace=invitation.workspace,profile=profile,defaults={"role": "M"})
+            WorkspaceMember.objects.get_or_create(
+                workspace=invitation.workspace, profile=profile, defaults={"role": "M"}
+            )
             invitation.status = "A"
             invitation.save()
 
@@ -233,3 +313,49 @@ class WorkspaceDeleteView(LoginRequiredMixin, DeleteView):
             workspace.delete()
         messages.success(request, f"Espaço “{workspace.name}” excluído com sucesso.")
         return redirect(self.success_url)
+
+
+
+
+#DeleteView remove um membro do espaço — só o titular, com tela de confirmação
+class WorkspaceMemberDeleteView(LoginRequiredMixin, DeleteView):
+    model = WorkspaceMember
+    template_name = "users/member_confirm_delete.html"
+
+    def get_queryset(self):
+        if self.request.user.is_superuser:
+            return WorkspaceMember.objects.all()
+        profile, _ = Profile.objects.get_or_create(user=self.request.user)
+        return WorkspaceMember.objects.filter(workspace__holder=profile)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["workspace"] = self.object.workspace
+        return context
+
+    def _recusa_se_titular(self):
+        """O titular é o dono do espaço: removê-lo deixaria o espaço órfão."""
+        if self.object.profile_id != self.object.workspace.holder_id:
+            return None
+        messages.error(self.request, "O titular do espaço não pode ser removido.")
+        return redirect("users:workspace_detail", pk=self.object.workspace_id)
+
+    def get(self, request, *args, **kwargs):
+        # Não mostra a tela de confirmação para o próprio titular.
+        self.object = self.get_object()
+        return self._recusa_se_titular() or self.render_to_response(
+            self.get_context_data(object=self.object)
+        )
+
+    def form_valid(self, form):
+        recusa = self._recusa_se_titular()
+        if recusa:
+            return recusa
+        membro = self.object
+        workspace = membro.workspace
+        nome = membro.profile.user.get_username()
+        membro.delete()
+        messages.success(
+            self.request, f"{nome} foi removido do espaço “{workspace.name}”."
+        )
+        return redirect("users:workspace_detail", pk=workspace.pk)

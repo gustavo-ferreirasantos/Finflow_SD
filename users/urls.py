@@ -15,5 +15,6 @@ urlpatterns = [
     path('espacos/<int:pk>/excluir/', views.WorkspaceDeleteView.as_view(), name='workspace_delete'),
     path('espacos/<int:pk>/selecionar/', views.WorkspaceSelectView.as_view(), name='workspace_select'),
     path('espacos/<int:pk>/convidar/', views.InviteMemberView.as_view(), name='invite_member'),
+    path('membros/<int:pk>/remover/', views.WorkspaceMemberDeleteView.as_view(), name='member_remove'),
     path('convites/aceitar/<uuid:token>/', views.AcceptInvitationView.as_view(), name='accept_invitation'),
 ]

@@ -1,0 +1,16 @@
+Olá!
+
+{{ inviter }} convidou você para o espaço financeiro "{{ workspace_name }}" no FinFlow.
+
+Para aceitar o convite, acesse o link abaixo (é preciso estar logado):
+
+{{ accept_url }}
+
+Se você ainda não tem conta, cadastre-se primeiro e depois abra o link.
+
+---
+Você recebeu este e-mail porque {{ inviter }} informou o seu endereço ao convidar você para o espaço "{{ workspace_name }}".
+Nenhuma outra ação é necessária se você não reconhecer este convite.
+
+Equipe FinFlow
+{{ site_base_url }}

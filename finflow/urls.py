@@ -18,12 +18,18 @@ from django.contrib import admin
 from django.urls import path, include
 from django.views.generic import TemplateView
 
+from users.views import SitePasswordResetView
+
 
 admin.site.site_header = "Dashboard Admin"
 
 urlpatterns = [
     # Painel de Admin
     path('admin/', admin.site.urls),
+
+    # Recuperação de senha com e-mail em HTML (deve vir antes do include,
+    # senão a view padrão do django.contrib.auth.urls seria usada)
+    path('accounts/password_reset/', SitePasswordResetView.as_view(), name='password_reset'),
 
     # Autenticação do Django
     path('accounts/', include('django.contrib.auth.urls')),
