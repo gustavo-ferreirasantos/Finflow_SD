@@ -238,6 +238,45 @@ class BudgetAlertTests(TestCase):
         self.assertFalse(self.orcamento.alert_100_sent)
         self.assertFalse(self.orcamento.alert_sent)
 
+    def test_excluir_despesa_reativa_80_quando_cai_abaixo(self):
+        self.postar_confirmado("90")
+        self.orcamento.refresh_from_db()
+        self.assertTrue(self.orcamento.alert_80_sent)
+        tx = Transaction.objects.get(description="gasto")
+        self.client.post(reverse("finances:transaction_delete", kwargs={"pk": tx.pk}))
+        self.orcamento.refresh_from_db()
+        self.assertFalse(self.orcamento.alert_80_sent)
+        self.assertFalse(self.orcamento.alert_sent)
+
+    def test_excluir_despesa_nao_reativa_80_se_continua_acima(self):
+        self.postar_confirmado("95")
+        tx = Transaction.objects.get(description="gasto")
+        Transaction.objects.create(account=self.conta, category=self.cat_d, type="D", date=date.today(), value=Decimal("85"), description="extra")
+        self.client.post(reverse("finances:transaction_delete", kwargs={"pk": tx.pk}))
+        self.orcamento.refresh_from_db()
+        self.assertTrue(self.orcamento.alert_80_sent)
+
+    def test_excluir_despesa_reativa_so_100_quando_fica_entre_80_e_100(self):
+        self.postar_confirmado("110")
+        self.orcamento.refresh_from_db()
+        self.assertTrue(self.orcamento.alert_100_sent)
+        tx = Transaction.objects.get(description="gasto")
+        Transaction.objects.create(account=self.conta, category=self.cat_d, type="D", date=date.today(), value=Decimal("90"), description="extra")
+        self.client.post(reverse("finances:transaction_delete", kwargs={"pk": tx.pk}))
+        self.orcamento.refresh_from_db()
+        self.assertTrue(self.orcamento.alert_80_sent)
+        self.assertFalse(self.orcamento.alert_100_sent)
+
+    def test_editar_despesa_reativa_alerta_quando_cai_abaixo(self):
+        self.postar_confirmado("90")
+        tx = Transaction.objects.get(description="gasto")
+        self.client.post(reverse("finances:transaction_update", kwargs={"pk": tx.pk}), {
+            "description": "gasto", "value": "70", "date": date.today().isoformat(),
+            "account": self.conta.id, "category": self.cat_d.id, "responsible": "",
+        }, follow=True)
+        self.orcamento.refresh_from_db()
+        self.assertFalse(self.orcamento.alert_80_sent)
+
 
 class CategoryBudgetTests(TestCase):
     @classmethod

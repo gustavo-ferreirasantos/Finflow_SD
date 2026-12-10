@@ -44,6 +44,47 @@ from .services import get_exchange_rates, converter_de_brl
 logger = logging.getLogger(__name__)
 
 
+def _sincronizar_alertas_orcamento(orcamento):
+    gasto = (
+        Transaction.objects.filter(
+            account__workspace=orcamento.workspace,
+            category=orcamento.category,
+            type="D",
+            date__year=orcamento.reference_month.year,
+            date__month=orcamento.reference_month.month,
+        ).aggregate(total=Sum("value"))["total"]
+        or Decimal("0.00")
+    )
+    limite = orcamento.limit_value
+    alterados = []
+    if orcamento.alert_100_sent and gasto < limite:
+        orcamento.alert_100_sent = False
+        alterados.append("alert_100_sent")
+    if orcamento.alert_80_sent and gasto < (limite * Decimal("0.8")):
+        orcamento.alert_80_sent = False
+        alterados.append("alert_80_sent")
+    alert_sent = orcamento.alert_80_sent or orcamento.alert_100_sent
+    if alterados or orcamento.alert_sent != alert_sent:
+        orcamento.alert_sent = alert_sent
+        if "alert_sent" not in alterados:
+            alterados.append("alert_sent")
+        orcamento.save(update_fields=alterados)
+    return gasto
+
+
+def _rearmar_orcamento(workspace, category, ref_date):
+    if category is None or getattr(category, "type", None) != "D" or ref_date is None:
+        return
+    orcamento = Budget.objects.filter(
+        workspace=workspace,
+        category=category,
+        reference_month__year=ref_date.year,
+        reference_month__month=ref_date.month,
+    ).first()
+    if orcamento:
+        _sincronizar_alertas_orcamento(orcamento)
+
+
 # # TEMPORÁRIO: trocar pelo get_active_workspace do users/utils.py
 # def get_active_workspace(request):
 #     workspaces = Workspace.objects.filter(workspacemember__profile__user=request.user)
@@ -370,6 +411,15 @@ class TransactionUpdateView(WorkspaceMixin, SuccessMessageMixin, UpdateView):
         kwargs["workspace"] = self.workspace
         return kwargs
 
+    def form_valid(self, form):
+        antes = Transaction.objects.select_related("category").get(pk=self.get_object().pk)
+        response = super().form_valid(form)
+        depois = self.object
+        _rearmar_orcamento(self.workspace, antes.category, antes.date)
+        if not (antes.category_id == depois.category_id and antes.date.year == depois.date.year and antes.date.month == depois.date.month):
+            _rearmar_orcamento(self.workspace, depois.category, depois.date)
+        return response
+
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível salvar a transação. Corrija os campos destacados.")
         return super().form_invalid(form)
@@ -385,8 +435,13 @@ class TransactionDeleteView(WorkspaceMixin, DeleteView):
         return Transaction.objects.filter(account__workspace=self.workspace)
 
     def form_valid(self, form):
-        messages.success(self.request, f"Transação “{self.object.description}” excluída.")
-        return super().form_valid(form)
+        transacao = self.get_object()
+        categoria = transacao.category
+        data = transacao.date
+        messages.success(self.request, f"Transação “{transacao.description}” excluída.")
+        response = super().form_valid(form)
+        _rearmar_orcamento(self.workspace, categoria, data)
+        return response
 
 
 #UpdateView atualiza uma contas existente
@@ -547,21 +602,9 @@ class CategoryUpdateView(WorkspaceMixin, SuccessMessageMixin, UpdateView):
         ).first()
         if orcamento:
             if orcamento.limit_value != limite:
-                gasto = (
-                    Transaction.objects.filter(
-                        account__workspace=self.workspace,
-                        category=self.object,
-                        type="D",
-                        date__year=mes.year,
-                        date__month=mes.month,
-                    ).aggregate(total=Sum("value"))["total"]
-                    or Decimal("0.00")
-                )
                 orcamento.limit_value = limite
-                orcamento.alert_sent = gasto >= limite
-                orcamento.alert_80_sent = gasto >= (limite * Decimal("0.8"))
-                orcamento.alert_100_sent = gasto >= limite
-                orcamento.save(update_fields=["limit_value", "alert_sent", "alert_80_sent", "alert_100_sent"])
+                orcamento.save(update_fields=["limit_value"])
+                _sincronizar_alertas_orcamento(orcamento)
         else:
             Budget.objects.create(
                 workspace=self.workspace,
