@@ -1,7 +1,7 @@
 from decimal import Decimal
 from django import forms
 from users.models import Profile
-from .models import Account, Category, Transaction
+from .models import Account, Budget, Category, RecurringTransaction, Transaction
 
 
 class BootstrapFormMixin:
@@ -160,3 +160,69 @@ class SimulatorForm(forms.Form):
             if cleaned_data.get(campo) is None:
                 cleaned_data[campo] = Decimal("0.00")
         return cleaned_data
+
+
+class BudgetForm(BootstrapFormMixin, forms.ModelForm):
+    """Orçamento mensal por categoria de despesa do workspace ativo."""
+    reference_month = forms.DateField(
+        label="Mês de referência",
+        input_formats=["%Y-%m"],
+        widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        error_messages={"invalid": "Informe o mês no formato AAAA-MM."},
+    )
+
+    class Meta:
+        model = Budget
+        fields = ["category", "limit_value", "reference_month"]
+        widgets = {
+            "limit_value": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+        }
+
+    def __init__(self, *args, workspace=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.workspace = workspace
+        self.instance.workspace = workspace
+        # Isolamento: só categorias de despesa do workspace ativo
+        self.fields["category"].queryset = Category.objects.filter(workspace=workspace, type="D")
+        self._apply_bootstrap_classes()
+
+    def clean(self):
+        cleaned = super().clean()
+        category, month = cleaned.get("category"), cleaned.get("reference_month")
+        if category and month:
+            month = month.replace(day=1)
+            cleaned["reference_month"] = month
+            exists = Budget.objects.filter(
+                workspace=self.workspace, category=category,
+                reference_month__year=month.year, reference_month__month=month.month,
+            ).exclude(pk=self.instance.pk).exists()
+            if exists:
+                raise forms.ValidationError("Já existe um orçamento para esta categoria neste mês.")
+        return cleaned
+
+
+class RecurringTransactionForm(BootstrapFormMixin, forms.ModelForm):
+    """Transação recorrente (lançamento mensal fixo) do workspace ativo."""
+
+    class Meta:
+        model = RecurringTransaction
+        fields = ["description", "type", "value", "due_day", "account", "category"]
+        widgets = {
+            "description": forms.TextInput(attrs={"placeholder": "Ex: Aluguel, Internet, Salário..."}),
+            "value": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+            "due_day": forms.NumberInput(attrs={"min": 1, "max": 31, "placeholder": "1 a 31"}),
+        }
+
+    def __init__(self, *args, workspace=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.workspace = workspace
+        self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
+        self.fields["category"].queryset = Category.objects.filter(workspace=workspace)
+        self._apply_bootstrap_classes()
+
+    def clean(self):
+        cleaned = super().clean()
+        category, type_ = cleaned.get("category"), cleaned.get("type")
+        if category and type_ and category.type != type_:
+            self.add_error("category", "O tipo da categoria não corresponde ao tipo da transação.")
+        return cleaned

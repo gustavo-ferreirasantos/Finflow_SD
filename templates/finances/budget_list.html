@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Orçamentos — FinFlow{% endblock %}
+
+{% block content %}
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Orçamentos</h1>
+    <p class="ff-page-subtitle">
+      Limites mensais de gastos por categoria em <strong>{{ active_workspace.name }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'finances:budget_create' %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Novo Orçamento
+  </a>
+</div>
+
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Categoria</th>
+          <th>Mês</th>
+          <th class="text-end">Limite</th>
+          <th class="text-end">Gasto</th>
+          <th style="min-width: 160px;">Uso</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for budget in budgets %}
+          <tr>
+            <td class="fw-medium">{{ budget.category.name }}</td>
+            <td class="text-muted ff-tabular">{{ budget.reference_month|date:"m/Y" }}</td>
+            <td class="text-end ff-tabular">R$ {{ budget.limit_value|floatformat:2|intcomma }}</td>
+            <td class="text-end fw-semibold ff-tabular">R$ {{ budget.spent|floatformat:2|intcomma }}</td>
+            <td>
+              <div class="progress" style="height: 8px;" title="{{ budget.percent }}% do limite">
+                <div class="progress-bar {% if budget.percent >= 100 %}bg-danger{% elif budget.percent >= 80 %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ budget.bar_percent }}%;"></div>
+              </div>
+              <span class="small text-muted ff-tabular">{{ budget.percent }}%</span>
+            </td>
+            <td class="text-end">
+              <a href="{% url 'finances:budget_delete' budget.pk %}" class="btn btn-ff-ghost btn-sm text-danger" title="Excluir orçamento">
+                <i class="bi bi-trash"></i>
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-pie-chart fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhum orçamento cadastrado neste espaço.</p>
+              <a href="{% url 'finances:budget_create' %}" class="btn btn-ff-primary btn-sm">Cadastrar primeiro orçamento</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}
