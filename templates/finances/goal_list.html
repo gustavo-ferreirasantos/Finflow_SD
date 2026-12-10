@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Metas — FinFlow{% endblock %}
+
+{% block content %}
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Metas Financeiras</h1>
+    <p class="ff-page-subtitle">
+      Objetivos e aportes de <strong>{{ active_workspace.name }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'finances:goal_create' %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Nova Meta
+  </a>
+</div>
+
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Meta</th>
+          <th>Prazo</th>
+          <th class="text-end">Alvo</th>
+          <th class="text-end">Acumulado</th>
+          <th style="min-width: 160px;">Progresso</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for goal in goals %}
+          <tr>
+            <td class="fw-medium">{{ goal.name }}</td>
+            <td class="text-muted ff-tabular">{{ goal.deadline|date:"d/m/Y" }}</td>
+            <td class="text-end ff-tabular">R$ {{ goal.target_value|floatformat:2|intcomma }}</td>
+            <td class="text-end fw-semibold ff-tabular">R$ {{ goal.current_value|floatformat:2|intcomma }}</td>
+            <td>
+              <div class="progress" style="height: 8px;" title="{{ goal.percent }}% da meta">
+                <div class="progress-bar {% if goal.percent >= 100 %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ goal.bar_percent }}%;"></div>
+              </div>
+              <span class="small text-muted ff-tabular">{{ goal.percent }}%</span>
+            </td>
+            <td class="text-end">
+              <a href="{% url 'finances:goal_deposit' goal.pk %}" class="btn btn-ff-ghost btn-sm" title="Registrar aporte">
+                <i class="bi bi-piggy-bank me-1"></i> Aportar
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-bullseye fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhuma meta cadastrada neste espaço.</p>
+              <a href="{% url 'finances:goal_create' %}" class="btn btn-ff-primary btn-sm">Cadastrar primeira meta</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Aporte em Meta — FinFlow{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-7 col-lg-5">
+    <div class="ff-page-header">
+      <a href="{% url 'finances:goal_list' %}" class="text-decoration-none text-muted small d-inline-flex align-items-center mb-2">
+        <i class="bi bi-arrow-left me-1"></i> Voltar para metas
+      </a>
+      <h1 class="ff-page-title">Novo Aporte</h1>
+      <p class="ff-page-subtitle">Meta <strong>{{ goal.name }}</strong>: R$ {{ goal.current_value|floatformat:2|intcomma }} de R$ {{ goal.target_value|floatformat:2|intcomma }}</p>
+    </div>
+
+    <div class="ff-card p-4">
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger small py-2 mb-3">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        {% for field in form %}
+          <div class="mb-3">
+            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+        <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+          <a href="{% url 'finances:goal_list' %}" class="btn btn-ff-ghost">Cancelar</a>
+          <button type="submit" class="btn btn-ff-primary">Registrar Aporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
