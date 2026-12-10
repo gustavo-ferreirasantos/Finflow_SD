@@ -13,6 +13,7 @@ from django.views.generic import CreateView, ListView, DeleteView, UpdateView, T
 from django.utils.html import escape
 from django.db import transaction as db_transaction
 from django.db.models import F, ProtectedError, Sum
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 
 from reportlab.lib import colors
@@ -21,10 +22,11 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from users.models import Workspace
+from users.models import Profile, Workspace
 from .forms import (
     TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm,
     BudgetForm, RecurringTransactionForm, FinancialGoalForm, GoalDepositForm,
+    CreditCardForm, InvoiceForm, PayInvoiceForm,
 )
 from .models import (
     Transaction,
@@ -33,6 +35,8 @@ from .models import (
     Budget,
     FinancialGoal,
     RecurringTransaction,
+    CreditCard,
+    Invoice,
 )
 from users.utils import get_active_workspace
 
@@ -883,4 +887,159 @@ class GoalDepositView(WorkspaceMixin, FormView):
 
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível registrar o aporte. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#ListView exibe os cartões de crédito das contas do workspace ativo
+class CreditCardListView(WorkspaceMixin, ListView):
+    model = CreditCard
+    template_name = "finances/card_list.html"
+    context_object_name = "cards"
+    paginate_by = 10
+
+    def get_queryset(self):
+        return CreditCard.objects.filter(account__workspace=self.workspace).select_related("account")
+
+
+#CreateView cria um cartão de crédito vinculado a uma conta do workspace ativo
+class CreditCardCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
+    model = CreditCard
+    form_class = CreditCardForm
+    template_name = "finances/card_form.html"
+    success_url = reverse_lazy("finances:card_list")
+    success_message = "Cartão “%(name)s” cadastrado com sucesso."
+
+    def get(self, request, *args, **kwargs):
+        if not Account.objects.filter(workspace=self.workspace).exists():
+            messages.warning(request, "Cadastre antes uma conta para vincular o cartão.")
+            return redirect("finances:account_create")
+        return super().get(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar o cartão. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#Mixin que carrega o cartão da URL, garantindo que ele pertence ao workspace ativo (senão, 404)
+class CardFromUrlMixin:
+    def get_card(self):
+        if not hasattr(self, "_card"):
+            self._card = get_object_or_404(
+                CreditCard.objects.select_related("account"),
+                pk=self.kwargs["pk"], account__workspace=self.workspace,
+            )
+        return self._card
+
+
+#ListView exibe as faturas de um cartão, com a ação de pagar
+class InvoiceListView(WorkspaceMixin, CardFromUrlMixin, ListView):
+    model = Invoice
+    template_name = "finances/invoice_list.html"
+    context_object_name = "invoices"
+    paginate_by = 12
+
+    def get_queryset(self):
+        return Invoice.objects.filter(credit_card=self.get_card())
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["card"] = self.get_card()
+        return context
+
+
+#CreateView cadastra uma fatura para o cartão
+class InvoiceCreateView(WorkspaceMixin, CardFromUrlMixin, SuccessMessageMixin, CreateView):
+    model = Invoice
+    form_class = InvoiceForm
+    template_name = "finances/invoice_form.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["credit_card"] = self.get_card()
+        return kwargs
+
+    def get_success_url(self):
+        return reverse_lazy("finances:invoice_list", kwargs={"pk": self.get_card().pk})
+
+    def get_success_message(self, cleaned_data):
+        return f"Fatura de {cleaned_data['reference_month']:%m/%Y} cadastrada com sucesso."
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["card"] = self.get_card()
+        return context
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar a fatura. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
+
+#FormView paga uma fatura: lança o débito na conta do cartão e marca a fatura como paga
+class PayInvoiceView(WorkspaceMixin, FormView):
+    form_class = PayInvoiceForm
+    template_name = "finances/invoice_pay_form.html"
+
+    def get_invoice(self):
+        if not hasattr(self, "_invoice"):
+            self._invoice = get_object_or_404(
+                Invoice.objects.select_related("credit_card__account"),
+                pk=self.kwargs["pk"], credit_card__account__workspace=self.workspace,
+            )
+        return self._invoice
+
+    def get_success_url(self):
+        return reverse_lazy("finances:invoice_list", kwargs={"pk": self.get_invoice().credit_card_id})
+
+    def get(self, request, *args, **kwargs):
+        invoice = self.get_invoice()
+        if invoice.status == "P":
+            messages.warning(request, "Esta fatura já está paga.")
+            return redirect(self.get_success_url())
+        if not Category.objects.filter(workspace=self.workspace, type="D").exists():
+            messages.warning(request, "Cadastre antes uma categoria de despesa para lançar o pagamento.")
+            return redirect("finances:category_create")
+        return super().get(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["invoice"] = self.get_invoice()
+        return context
+
+    def form_valid(self, form):
+        invoice_id = self.get_invoice().pk
+        with db_transaction.atomic():
+            # Trava a fatura para impedir pagamento duplicado em requisições simultâneas
+            invoice = Invoice.objects.select_for_update().select_related("credit_card__account").get(pk=invoice_id)
+            if invoice.status == "P":
+                messages.warning(self.request, "Esta fatura já está paga.")
+                return redirect(self.get_success_url())
+
+            if invoice.total_value > 0:
+                Transaction.objects.create(
+                    account=invoice.credit_card.account,
+                    category=form.cleaned_data["category"],
+                    responsible=Profile.objects.filter(user=self.request.user).first(),
+                    description=f"Fatura {invoice.credit_card.name} {invoice.reference_month:%m/%Y}",
+                    type="D",
+                    date=form.cleaned_data["date"],
+                    value=invoice.total_value,
+                )
+            invoice.status = "P"
+            invoice.save(update_fields=["status"])
+
+        messages.success(self.request, f"Fatura {invoice.reference_month:%m/%Y} do cartão {invoice.credit_card.name} paga.")
+        return redirect(self.get_success_url())
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível pagar a fatura. Corrija os campos destacados.")
         return super().form_invalid(form)

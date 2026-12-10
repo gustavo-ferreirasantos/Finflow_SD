@@ -2,7 +2,9 @@ from datetime import date
 from decimal import Decimal
 from django import forms
 from users.models import Profile
-from .models import Account, Budget, Category, FinancialGoal, RecurringTransaction, Transaction
+from .models import (
+    Account, Budget, Category, CreditCard, FinancialGoal, Invoice, RecurringTransaction, Transaction,
+)
 
 
 class BootstrapFormMixin:
@@ -264,4 +266,76 @@ class GoalDepositForm(BootstrapFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._apply_bootstrap_classes()
+
+
+class CreditCardForm(BootstrapFormMixin, forms.ModelForm):
+    """Cartão de crédito vinculado a uma conta do workspace ativo."""
+
+    class Meta:
+        model = CreditCard
+        fields = ["name", "account", "limit", "closing_day", "due_day"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Ex: Nubank Platinum, Itaú Visa..."}),
+            "limit": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+            "closing_day": forms.NumberInput(attrs={"min": 1, "max": 31, "placeholder": "1 a 31"}),
+            "due_day": forms.NumberInput(attrs={"min": 1, "max": 31, "placeholder": "1 a 31"}),
+        }
+
+    def __init__(self, *args, workspace=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
+        self._apply_bootstrap_classes()
+
+
+class InvoiceForm(BootstrapFormMixin, forms.ModelForm):
+    """Fatura (mês de referência e valor) de um cartão."""
+    reference_month = forms.DateField(
+        label="Mês de referência",
+        input_formats=["%Y-%m"],
+        widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        error_messages={"invalid": "Informe o mês no formato AAAA-MM."},
+    )
+
+    class Meta:
+        model = Invoice
+        fields = ["reference_month", "total_value"]
+        widgets = {
+            "total_value": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
+        }
+
+    def __init__(self, *args, credit_card=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.credit_card = credit_card
+        self.instance.credit_card = credit_card
+        self._apply_bootstrap_classes()
+
+    def clean(self):
+        cleaned = super().clean()
+        month = cleaned.get("reference_month")
+        if month:
+            month = month.replace(day=1)
+            cleaned["reference_month"] = month
+            exists = Invoice.objects.filter(
+                credit_card=self.credit_card,
+                reference_month__year=month.year, reference_month__month=month.month,
+            ).exists()
+            if exists:
+                raise forms.ValidationError("Já existe uma fatura deste cartão para este mês.")
+        return cleaned
+
+
+class PayInvoiceForm(BootstrapFormMixin, forms.Form):
+    """Pagamento de fatura: categoria e data do débito lançado na conta."""
+    category = forms.ModelChoiceField(label="Categoria da despesa", queryset=Category.objects.none())
+    date = forms.DateField(
+        label="Data do pagamento",
+        initial=date.today,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+
+    def __init__(self, *args, workspace=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Isolamento: só categorias de despesa do workspace ativo
+        self.fields["category"].queryset = Category.objects.filter(workspace=workspace, type="D")
         self._apply_bootstrap_classes()
