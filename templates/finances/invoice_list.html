@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Faturas — FinFlow{% endblock %}
+
+{% block content %}
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <a href="{% url 'finances:card_list' %}" class="text-decoration-none text-muted small d-inline-flex align-items-center mb-2">
+      <i class="bi bi-arrow-left me-1"></i> Voltar para cartões
+    </a>
+    <h1 class="ff-page-title">Faturas de {{ card.name }}</h1>
+    <p class="ff-page-subtitle">
+      Conta <strong>{{ card.account.name }}</strong> · limite R$ {{ card.limit|floatformat:2|intcomma }} · vence todo dia {{ card.due_day }}
+    </p>
+  </div>
+  <a href="{% url 'finances:invoice_create' card.pk %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Nova Fatura
+  </a>
+</div>
+
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Mês</th>
+          <th>Status</th>
+          <th class="text-end">Valor</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for invoice in invoices %}
+          <tr>
+            <td class="fw-medium ff-tabular">{{ invoice.reference_month|date:"m/Y" }}</td>
+            <td>
+              <span class="ff-badge {% if invoice.status == 'P' %}ff-badge-success{% else %}ff-badge-neutral{% endif %}">{{ invoice.get_status_display }}</span>
+            </td>
+            <td class="text-end fw-semibold ff-tabular">R$ {{ invoice.total_value|floatformat:2|intcomma }}</td>
+            <td class="text-end">
+              {% if invoice.status != 'P' %}
+                <a href="{% url 'finances:invoice_pay' invoice.pk %}" class="btn btn-ff-ghost btn-sm" title="Pagar fatura">
+                  <i class="bi bi-cash-coin me-1"></i> Pagar
+                </a>
+              {% else %}
+                <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-receipt fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhuma fatura cadastrada para este cartão.</p>
+              <a href="{% url 'finances:invoice_create' card.pk %}" class="btn btn-ff-primary btn-sm">Cadastrar primeira fatura</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

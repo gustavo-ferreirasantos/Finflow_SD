@@ -36,4 +36,11 @@ urlpatterns = [
     path("metas/", views.GoalListView.as_view(), name="goal_list"),
     path("metas/nova/", views.GoalCreateView.as_view(), name="goal_create"),
     path("metas/<int:pk>/aportar/", views.GoalDepositView.as_view(), name="goal_deposit"),
+
+    # Cartões e Faturas
+    path("cartoes/", views.CreditCardListView.as_view(), name="card_list"),
+    path("cartoes/novo/", views.CreditCardCreateView.as_view(), name="card_create"),
+    path("cartoes/<int:pk>/faturas/", views.InvoiceListView.as_view(), name="invoice_list"),
+    path("cartoes/<int:pk>/faturas/nova/", views.InvoiceCreateView.as_view(), name="invoice_create"),
+    path("faturas/<int:pk>/pagar/", views.PayInvoiceView.as_view(), name="invoice_pay"),
 ]
