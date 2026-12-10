@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Cartões — FinFlow{% endblock %}
+
+{% block content %}
+<div class="ff-page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1 class="ff-page-title">Cartões de Crédito</h1>
+    <p class="ff-page-subtitle">
+      Cartões e faturas de <strong>{{ active_workspace.name }}</strong>
+    </p>
+  </div>
+  <a href="{% url 'finances:card_create' %}" class="btn btn-ff-primary">
+    <i class="bi bi-plus-lg me-1"></i> Novo Cartão
+  </a>
+</div>
+
+<div class="ff-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead>
+        <tr>
+          <th>Cartão</th>
+          <th>Conta</th>
+          <th class="text-end">Limite</th>
+          <th>Fechamento</th>
+          <th>Vencimento</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for card in cards %}
+          <tr>
+            <td class="fw-medium">{{ card.name }}</td>
+            <td class="text-muted">{{ card.account.name }}</td>
+            <td class="text-end ff-tabular">R$ {{ card.limit|floatformat:2|intcomma }}</td>
+            <td class="text-muted ff-tabular">Dia {{ card.closing_day }}</td>
+            <td class="text-muted ff-tabular">Dia {{ card.due_day }}</td>
+            <td class="text-end">
+              <a href="{% url 'finances:invoice_list' card.pk %}" class="btn btn-ff-ghost btn-sm" title="Ver faturas">
+                <i class="bi bi-receipt me-1"></i> Faturas
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5">
+              <div class="text-muted mb-2"><i class="bi bi-credit-card fs-3"></i></div>
+              <p class="text-muted small mb-3">Nenhum cartão cadastrado neste espaço.</p>
+              <a href="{% url 'finances:card_create' %}" class="btn btn-ff-primary btn-sm">Cadastrar primeiro cartão</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}
