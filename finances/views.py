@@ -854,6 +854,20 @@ class GoalCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
         return super().form_invalid(form)
 
 
+#DeleteView exclui uma meta financeira do workspace ativo
+class GoalDeleteView(WorkspaceMixin, DeleteView):
+    model = FinancialGoal
+    template_name = "finances/goal_confirm_delete.html"
+    success_url = reverse_lazy("finances:goal_list")
+
+    def get_queryset(self):
+        return FinancialGoal.objects.filter(workspace=self.workspace)
+
+    def form_valid(self, form):
+        messages.success(self.request, f"Meta “{self.object.name}” excluída.")
+        return super().form_valid(form)
+
+
 #FormView registra um aporte, somando o valor ao current_value da meta
 class GoalDepositView(WorkspaceMixin, FormView):
     form_class = GoalDepositForm
@@ -923,6 +937,20 @@ class CreditCardCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível salvar o cartão. Corrija os campos destacados.")
         return super().form_invalid(form)
+
+
+#DeleteView exclui um cartão do workspace ativo (as faturas do cartão são excluídas junto, por CASCADE)
+class CreditCardDeleteView(WorkspaceMixin, DeleteView):
+    model = CreditCard
+    template_name = "finances/card_confirm_delete.html"
+    success_url = reverse_lazy("finances:card_list")
+
+    def get_queryset(self):
+        return CreditCard.objects.filter(account__workspace=self.workspace)
+
+    def form_valid(self, form):
+        messages.success(self.request, f"Cartão “{self.object.name}” excluído.")
+        return super().form_valid(form)
 
 
 #Mixin que carrega o cartão da URL, garantindo que ele pertence ao workspace ativo (senão, 404)

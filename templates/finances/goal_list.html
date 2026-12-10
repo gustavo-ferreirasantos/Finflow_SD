@@ -46,6 +46,9 @@
               <a href="{% url 'finances:goal_deposit' goal.pk %}" class="btn btn-ff-ghost btn-sm" title="Registrar aporte">
                 <i class="bi bi-piggy-bank me-1"></i> Aportar
               </a>
+              <a href="{% url 'finances:goal_delete' goal.pk %}" class="btn btn-ff-ghost btn-sm text-danger" title="Excluir meta">
+                <i class="bi bi-trash"></i>
+              </a>
             </td>
           </tr>
         {% empty %}
