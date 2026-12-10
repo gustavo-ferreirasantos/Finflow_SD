@@ -1,20 +1,22 @@
 import json
+import logging
 from datetime import date
 from decimal import Decimal
 from urllib.request import Request, urlopen
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.http import HttpResponse
-from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
-from django.views.generic import CreateView, ListView, DeleteView, UpdateView, TemplateView, View, FormView
-from django.utils.html import escape
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction as db_transaction
-from django.db.models import F, ProtectedError, Sum
-from django.http import Http404
-from django.shortcuts import get_object_or_404
+from django.db.models import F, OuterRef, ProtectedError, Subquery, Sum
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse, reverse_lazy
+from django.utils.html import escape
+from django.views.generic import CreateView, DeleteView, FormView, ListView, TemplateView, UpdateView, View
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -22,7 +24,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from users.models import Profile, Workspace
+from users.models import Profile, Workspace, WorkspaceMember
 from .forms import (
     TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm,
     BudgetForm, RecurringTransactionForm, FinancialGoalForm, GoalDepositForm,
@@ -39,6 +41,8 @@ from .models import (
     Invoice,
 )
 from users.utils import get_active_workspace
+
+logger = logging.getLogger(__name__)
 
 
 # # TEMPORÁRIO: trocar pelo get_active_workspace do users/utils.py
@@ -153,6 +157,116 @@ class TransactionCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
         kwargs["workspace"] = self.workspace
         return kwargs
 
+    def form_valid(self, form):
+        aviso = self._aviso_orcamento(form)
+        if aviso and self.request.POST.get("confirm_budget") != "1":
+            context = self.get_context_data(form=form)
+            context["budget_warning"] = aviso
+            return self.render_to_response(context, status=200)
+
+        response = super().form_valid(form)
+        if aviso:
+            self._enviar_alerta_orcamento(self.object, aviso)
+        return response
+
+    def _aviso_orcamento(self, form):
+        categoria = form.cleaned_data.get("category")
+        data = form.cleaned_data.get("date")
+        valor = form.cleaned_data.get("value")
+        if not categoria or not data or not valor or categoria.type != "D":
+            return None
+
+        orcamento = Budget.objects.filter(
+            workspace=self.workspace,
+            category=categoria,
+            reference_month__year=data.year,
+            reference_month__month=data.month,
+        ).first()
+        if orcamento is None:
+            return None
+
+        gasto_antes = (
+            Transaction.objects.filter(
+                account__workspace=self.workspace,
+                category=categoria,
+                type="D",
+                date__year=data.year,
+                date__month=data.month,
+            ).aggregate(total=Sum("value"))["total"]
+            or Decimal("0.00")
+        )
+        gasto_depois = gasto_antes + valor
+        limite = orcamento.limit_value
+        percentual = (gasto_depois / limite * Decimal("100")) if limite else Decimal("0")
+
+        if gasto_depois >= limite and not orcamento.alert_100_sent:
+            nivel = 100
+        elif gasto_depois >= (limite * Decimal("0.8")) and not orcamento.alert_80_sent:
+            nivel = 80
+        else:
+            return None
+
+        ja_estava = gasto_antes >= (limite if nivel == 100 else limite * Decimal("0.8"))
+        return {
+            "orcamento": orcamento,
+            "nivel": nivel,
+            "percentual": percentual,
+            "limite": limite,
+            "gasto_antes": gasto_antes,
+            "gasto_depois": gasto_depois,
+            "categoria": categoria.name,
+            "mes": orcamento.reference_month,
+            "ja_estava": ja_estava,
+        }
+
+    def _enviar_alerta_orcamento(self, transaction, aviso):
+        orcamento = aviso["orcamento"]
+        destinatarios = list(
+            WorkspaceMember.objects.filter(workspace=self.workspace)
+            .exclude(profile__user__email="")
+            .values_list("profile__user__email", flat=True)
+            .distinct()
+        )
+        if not destinatarios:
+            return
+
+        context = {
+            "categoria": aviso["categoria"],
+            "mes": aviso["mes"],
+            "workspace_name": self.workspace.name,
+            "limite": aviso["limite"],
+            "gasto": aviso["gasto_depois"],
+            "percentual": aviso["percentual"],
+            "nivel": aviso["nivel"],
+            "dashboard_url": f"{settings.SITE_BASE_URL}{reverse('finances:dashboard')}",
+            "site_base_url": settings.SITE_BASE_URL,
+        }
+
+        try:
+            email = EmailMultiAlternatives(
+                f"Alerta de orçamento ({aviso['nivel']}%): {aviso['categoria']} ({aviso['mes']:%m/%Y})",
+                render_to_string("finances/budget_alert_email.txt", context),
+                None,
+                destinatarios,
+            )
+            email.attach_alternative(
+                render_to_string("finances/budget_alert_email.html", context), "text/html"
+            )
+            email.send()
+        except Exception:
+            logger.exception(
+                "Falha ao enviar alerta de orçamento (budget=%s, espaco=%s)",
+                orcamento.pk,
+                self.workspace.pk,
+            )
+            return
+
+        campos = {"alert_sent": True}
+        if aviso["nivel"] >= 80:
+            campos["alert_80_sent"] = True
+        if aviso["nivel"] >= 100:
+            campos["alert_100_sent"] = True
+        Budget.objects.filter(pk=orcamento.pk).update(**campos)
 
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível salvar a transação. Corrija os campos destacados.")
@@ -346,8 +460,19 @@ class CategoryListView(WorkspaceMixin, ListView):
     paginate_by = 10
 
     def get_queryset(self):
+        hoje = date.today()
+        budget_mes = Budget.objects.filter(
+            workspace=self.workspace,
+            category=OuterRef("pk"),
+            reference_month__year=hoje.year,
+            reference_month__month=hoje.month,
+        ).values("limit_value")[:1]
         # "-type" coloca Receita "R" antes de Despesa "D"
-        return Category.objects.filter(workspace=self.workspace).order_by("-type", "name")
+        return (
+            Category.objects.filter(workspace=self.workspace)
+            .annotate(budget_mes=Subquery(budget_mes))
+            .order_by("-type", "name")
+        )
 
 
 
@@ -359,9 +484,28 @@ class CategoryCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
     success_url = reverse_lazy("finances:category_list")
     success_message = "Categoria “%(name)s” criada com sucesso."
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["with_budget"] = True
+        return kwargs
+
     def form_valid(self, form):
         form.instance.workspace = self.workspace
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        limite = form.cleaned_data.get("budget_limit")
+        if limite:
+            Budget.objects.create(
+                workspace=self.workspace,
+                category=self.object,
+                limit_value=limite,
+                reference_month=date.today().replace(day=1),
+                alert_sent=False,
+            )
+            messages.success(
+                self.request,
+                f"Orçamento de R$ {limite:,.2f} criado para “{self.object.name}” neste mês.",
+            )
+        return response
 
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível salvar a categoria. Corrija os campos destacados.")
@@ -379,6 +523,57 @@ class CategoryUpdateView(WorkspaceMixin, SuccessMessageMixin, UpdateView):
 
     def get_queryset(self):
         return Category.objects.filter(workspace=self.workspace)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["with_budget"] = True
+        kwargs["workspace"] = self.workspace
+        return kwargs
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if "budget_limit" not in form.cleaned_data:
+            return response
+        limite = form.cleaned_data.get("budget_limit")
+        hoje = date.today()
+        orcamento = Budget.objects.filter(
+            workspace=self.workspace,
+            category=self.object,
+            reference_month__year=hoje.year,
+            reference_month__month=hoje.month,
+        ).first()
+        if limite is None:
+            if orcamento:
+                orcamento.delete()
+        else:
+            if orcamento:
+                if orcamento.limit_value != limite:
+                    gasto = (
+                        Transaction.objects.filter(
+                            account__workspace=self.workspace,
+                            category=self.object,
+                            type="D",
+                            date__year=hoje.year,
+                            date__month=hoje.month,
+                        ).aggregate(total=Sum("value"))["total"]
+                        or Decimal("0.00")
+                    )
+                    orcamento.limit_value = limite
+                    orcamento.alert_sent = gasto >= limite
+                    orcamento.save(update_fields=["limit_value", "alert_sent"])
+            else:
+                Budget.objects.create(
+                    workspace=self.workspace,
+                    category=self.object,
+                    limit_value=limite,
+                    reference_month=date.today().replace(day=1),
+                    alert_sent=False,
+                )
+                messages.success(
+                    self.request,
+                    f"Orçamento de R$ {limite:,.2f} criado para “{self.object.name}” neste mês.",
+                )
+        return response
 
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível salvar a categoria. Corrija os campos destacados.")

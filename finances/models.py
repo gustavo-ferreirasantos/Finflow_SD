@@ -125,6 +125,8 @@ class Budget(models.Model):
     limit_value = models.DecimalField("valor limite", max_digits=12, decimal_places=2, validators=[valor_positivo])
     reference_month = models.DateField("mês de referência")
     alert_sent = models.BooleanField("alerta enviado", default=False)
+    alert_80_sent = models.BooleanField("alerta 80% enviado", default=False)
+    alert_100_sent = models.BooleanField("alerta 100% enviado", default=False)
 
     class Meta:
         verbose_name = "orçamento"

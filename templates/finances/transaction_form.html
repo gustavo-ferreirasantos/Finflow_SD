@@ -21,6 +21,25 @@
           <div class="alert alert-danger small py-2 mb-3">{{ form.non_field_errors }}</div>
         {% endif %}
 
+        {% if budget_warning %}
+          <input type="hidden" name="confirm_budget" value="1">
+          <div class="alert alert-warning mb-3">
+            <div class="fw-semibold mb-1">Atenção ao orçamento</div>
+            {% if budget_warning.nivel == 100 %}
+              <div>Esta despesa vai atingir/ultrapassar <strong>100%</strong> do orçamento da categoria <strong>{{ budget_warning.categoria }}</strong>.</div>
+            {% else %}
+              <div>Esta despesa vai atingir <strong>80%</strong> do orçamento da categoria <strong>{{ budget_warning.categoria }}</strong>.</div>
+            {% endif %}
+            <div class="small mt-2">
+              Limite: R$ {{ budget_warning.limite|floatformat:2 }} ·
+              Já gasto: R$ {{ budget_warning.gasto_antes|floatformat:2 }} ·
+              Após salvar: R$ {{ budget_warning.gasto_depois|floatformat:2 }}
+              ({{ budget_warning.percentual|floatformat:0 }}%)
+            </div>
+            <div class="small mt-2">Se quiser continuar, clique em <strong>Confirmar e salvar</strong>.</div>
+          </div>
+        {% endif %}
+
         <div class="row g-3">
           {% for field in form %}
             <div class="{% if field.name == 'value' or field.name == 'type' or field.name == 'date' or field.name == 'account' or field.name == 'category' %}col-12 col-sm-6{% else %}col-12{% endif %}">
@@ -35,7 +54,7 @@
 
         <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
           <a href="{% url 'finances:transaction_list' %}" class="btn btn-ff-ghost">Cancelar</a>
-          <button type="submit" class="btn btn-ff-primary">Salvar Transação</button>
+          <button type="submit" class="btn btn-ff-primary">{% if budget_warning %}Confirmar e salvar{% else %}Salvar Transação{% endif %}</button>
         </div>
       </form>
     </div>

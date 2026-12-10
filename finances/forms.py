@@ -1,6 +1,9 @@
 from datetime import date
 from decimal import Decimal
+
 from django import forms
+from django.db.models import Sum
+
 from users.models import Profile
 from .models import (
     Account, Budget, Category, CreditCard, FinancialGoal, Invoice, RecurringTransaction, Transaction,
@@ -22,7 +25,7 @@ class BootstrapFormMixin:
 class TransactionForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Transaction
-        fields = ["description", "value", "type", "date", "account", "category", "responsible"]
+        fields = ["description", "value", "date", "account", "category", "responsible"]
         widgets = {
             "description": forms.TextInput(attrs={"placeholder": "Ex: Supermercado, Salário mensal..."}),
             "value": forms.NumberInput(attrs={"placeholder": "0,00", "step": "0.01"}),
@@ -32,9 +35,16 @@ class TransactionForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, workspace=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["account"].queryset = Account.objects.filter(workspace=workspace)
-        self.fields["category"].queryset = Category.objects.filter(workspace=workspace)
+        self.fields["category"].queryset = Category.objects.filter(workspace=workspace).order_by("name")
         self.fields["responsible"].queryset = Profile.objects.filter(memberships__workspace=workspace).distinct()
         self._apply_bootstrap_classes()
+
+    def clean(self):
+        cleaned = super().clean()
+        categoria = cleaned.get("category")
+        if categoria:
+            self.instance.type = categoria.type
+        return cleaned
 
 
 class TransactionFilterForm(BootstrapFormMixin, forms.Form):
@@ -90,9 +100,64 @@ class CategoryForm(BootstrapFormMixin, forms.ModelForm):
             "name": forms.TextInput(attrs={"placeholder": "Ex: Alimentação, Moradia, Freelance..."}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, with_budget=False, workspace=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self._workspace = workspace
+        self._gasto_mes = None
+        if with_budget:
+            self.fields["budget_limit"] = forms.DecimalField(
+                label="Orçamento do mês (R$)",
+                required=False,
+                max_digits=12,
+                decimal_places=2,
+                min_value=Decimal("0.01"),
+                error_messages={"min_value": "O valor deve ser maior que zero."},
+                help_text=(
+                    "Opcional. Deixe em branco para não criar orçamento. "
+                    "Vale para o mês atual."
+                ),
+                widget=forms.NumberInput(attrs={"placeholder": "Ex: 500.00", "step": "0.01"}),
+            )
+            if self.instance and self.instance.pk and workspace is not None:
+                hoje = date.today()
+                orcamento = Budget.objects.filter(
+                    workspace=workspace,
+                    category=self.instance,
+                    reference_month__year=hoje.year,
+                    reference_month__month=hoje.month,
+                ).first()
+                self._gasto_mes = (
+                    Transaction.objects.filter(
+                        account__workspace=workspace,
+                        category=self.instance,
+                        type="D",
+                        date__year=hoje.year,
+                        date__month=hoje.month,
+                    ).aggregate(total=Sum("value"))["total"]
+                    or Decimal("0.00")
+                )
+                if orcamento:
+                    self.initial["budget_limit"] = orcamento.limit_value
+                if self._gasto_mes > 0:
+                    self.fields["budget_limit"].help_text = (
+                        f"Vale para o mês atual. Já gasto neste mês: R$ {self._gasto_mes:.2f}."
+                    )
         self._apply_bootstrap_classes()
+
+    def clean(self):
+        cleaned = super().clean()
+        limite = cleaned.get("budget_limit")
+        if "budget_limit" in self.fields and limite is not None:
+            if cleaned.get("type") != "D":
+                # Categoria de receita não usa orçamento; ignora o valor para
+                # permitir alternar tipo na tela sem perder o preenchimento.
+                cleaned["budget_limit"] = None
+            elif self.instance and self.instance.pk and self._gasto_mes is not None:
+                if limite < self._gasto_mes:
+                    raise forms.ValidationError(
+                        f"O orçamento não pode ser menor do que já foi gasto neste mês (R$ {self._gasto_mes:.2f})."
+                    )
+        return cleaned
 
 
 # Formulário do Simulador Público (Regra 50/30/20)

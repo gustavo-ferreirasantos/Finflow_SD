@@ -1,0 +1,19 @@
+{% load humanize %}
+Olá!
+
+{% if nivel == 100 %}A categoria "{{ categoria }}" do espaço financeiro "{{ workspace_name }}" atingiu 100% do orçamento em {{ mes|date:"m/Y" }}.{% else %}A categoria "{{ categoria }}" do espaço financeiro "{{ workspace_name }}" atingiu 80% do orçamento em {{ mes|date:"m/Y" }}.{% endif %}
+
+Orçamento: R$ {{ limite|floatformat:2|intcomma }}
+Gasto:     R$ {{ gasto|floatformat:2|intcomma }}
+Uso:       {{ percentual|floatformat:0 }}%
+
+Para conferir no FinFlow, acesse o link abaixo (é preciso estar logado):
+
+{{ dashboard_url }}
+
+---
+Você recebeu este e-mail porque é membro do espaço "{{ workspace_name }}" no FinFlow.
+Para alterar este aviso, ajuste o orçamento da categoria no FinFlow.
+
+Equipe FinFlow
+{{ site_base_url }}

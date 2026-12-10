@@ -65,8 +65,8 @@ class TransactionAdmin(admin.ModelAdmin):
 # 6
 @admin.register(Budget)
 class BudgetAdmin(admin.ModelAdmin):
-    list_display = ("category", "reference_month", "limit_value", "alert_sent", "workspace")
-    list_filter = ("workspace", "reference_month")
+    list_display = ("category", "reference_month", "limit_value", "alert_80_sent", "alert_100_sent", "alert_sent", "workspace")
+    list_filter = ("workspace", "reference_month", "alert_80_sent", "alert_100_sent")
 #7
 @admin.register(FinancialGoal)
 class FinancialGoalAdmin(admin.ModelAdmin):

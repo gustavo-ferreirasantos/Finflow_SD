@@ -22,9 +22,10 @@
         {% endif %}
 
         {% for field in form %}
-          <div class="mb-3">
+          <div class="mb-3{% if field.name == 'budget_limit' %} js-budget-row{% endif %}"{% if field.name == 'budget_limit' %} id="budget-limit-row"{% endif %}>
             <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
             {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
             {% for error in field.errors %}
               <div class="text-danger small mt-1">{{ error }}</div>
             {% endfor %}
@@ -39,4 +40,19 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function () {
+    const typeSelect = document.getElementById("id_type");
+    const budgetRow = document.getElementById("budget-limit-row");
+    if (!typeSelect || !budgetRow) return;
+
+    function atualizarBudget() {
+      budgetRow.style.display = typeSelect.value === "D" ? "" : "none";
+    }
+
+    typeSelect.addEventListener("change", atualizarBudget);
+    atualizarBudget();
+  })();
+</script>
 {% endblock %}
