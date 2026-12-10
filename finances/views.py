@@ -6,10 +6,18 @@ from urllib.request import Request, urlopen
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
-from django.views.generic import CreateView, ListView, DeleteView, UpdateView, TemplateView
+from django.views.generic import CreateView, ListView, DeleteView, UpdateView, TemplateView, View
+from django.utils.html import escape
 from django.db.models import ProtectedError, Sum
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from users.models import Workspace
 from .forms import TransactionForm, TransactionFilterForm, AccountForm, CategoryForm, SimulatorForm
@@ -48,19 +56,14 @@ class WorkspaceMixin(LoginRequiredMixin):
         return super().dispatch(request, *args, **kwargs)
 
 
-#ListView exibe o extrato de transações do workspace ativo, com filtros GET e totais do período
-class TransactionListView(WorkspaceMixin, ListView):
-    model = Transaction
-    template_name = "finances/transaction_list.html"
-    context_object_name = "transactions"
-    paginate_by = 20
-
+#Mixin com a lógica de filtros do extrato, reaproveitada pela listagem e pelo PDF
+class StatementFilterMixin:
     def get_filter_form(self):
         if not hasattr(self, "_filter_form"):
             self._filter_form = TransactionFilterForm(self.request.GET or None, workspace=self.workspace)
         return self._filter_form
 
-    def get_queryset(self):
+    def get_filtered_queryset(self):
         qs = (
             Transaction.objects.filter(account__workspace=self.workspace)
             .select_related("account", "category")
@@ -79,12 +82,27 @@ class TransactionListView(WorkspaceMixin, ListView):
                 qs = qs.filter(category=data["category"])
             if data["type"]:
                 qs = qs.filter(type=data["type"])
-        elif form.is_bound:
-            # filtros inválidos (data inicial > final, conta de outro espaço...): não filtra e avisa
-            erros = list(form.non_field_errors()) or ["Filtros inválidos: o extrato está sendo exibido sem filtragem."]
-            for erro in erros:
-                messages.error(self.request, erro)
         return qs
+
+    def get_filter_errors(self):
+        form = self.get_filter_form()
+        if form.is_bound and not form.is_valid():
+            return list(form.non_field_errors()) or ["Filtros inválidos: o extrato está sendo exibido sem filtragem."]
+        return []
+
+
+#ListView exibe o extrato de transações do workspace ativo, com filtros GET e totais do período
+class TransactionListView(WorkspaceMixin, StatementFilterMixin, ListView):
+    model = Transaction
+    template_name = "finances/transaction_list.html"
+    context_object_name = "transactions"
+    paginate_by = 20
+
+    def get_queryset(self):
+        # filtros inválidos (data inicial > final, conta de outro espaço...): não filtra e avisa
+        for erro in self.get_filter_errors():
+            messages.error(self.request, erro)
+        return self.get_filtered_queryset()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -131,6 +149,86 @@ class TransactionCreateView(WorkspaceMixin, SuccessMessageMixin, CreateView):
         messages.error(self.request, "Não foi possível salvar a transação. Corrija os campos destacados.")
         return super().form_invalid(form)
 
+
+
+#View gera o PDF do extrato respeitando os mesmos filtros GET da listagem
+class ExportStatementPDFView(WorkspaceMixin, StatementFilterMixin, View):
+    def get(self, request, *args, **kwargs):
+        erros = self.get_filter_errors()
+        if erros:
+            for erro in erros:
+                messages.error(request, erro)
+            return redirect("finances:transaction_list")
+
+        qs = self.get_filtered_queryset()
+        receitas = qs.filter(type="R").aggregate(t=Sum("value"))["t"] or Decimal("0")
+        despesas = qs.filter(type="D").aggregate(t=Sum("value"))["t"] or Decimal("0")
+
+        def brl(valor):
+            return "R$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+        response = HttpResponse(content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="extrato-{date.today():%Y%m%d}.pdf"'
+
+        doc = SimpleDocTemplate(
+            response, pagesize=A4, title="Extrato FinFlow",
+            leftMargin=1.5 * cm, rightMargin=1.5 * cm, topMargin=1.5 * cm, bottomMargin=1.5 * cm,
+        )
+        styles = getSampleStyleSheet()
+        elementos = [
+            Paragraph("Extrato de transações", styles["Title"]),
+            Paragraph(f"Espaço: {escape(self.workspace.name)} — gerado em {date.today():%d/%m/%Y}", styles["Normal"]),
+        ]
+        form = self.get_filter_form()
+        if form.is_bound and form.has_changed():
+            data = form.cleaned_data
+            filtros = []
+            if data.get("start_date"):
+                filtros.append(f"de {data['start_date']:%d/%m/%Y}")
+            if data.get("end_date"):
+                filtros.append(f"até {data['end_date']:%d/%m/%Y}")
+            if data.get("account"):
+                filtros.append(f"conta {escape(data['account'].name)}")
+            if data.get("category"):
+                filtros.append(f"categoria {escape(data['category'].name)}")
+            if data.get("type"):
+                filtros.append("receitas" if data["type"] == "R" else "despesas")
+            elementos.append(Paragraph("Filtros: " + ", ".join(filtros), styles["Normal"]))
+        elementos.append(Spacer(1, 0.5 * cm))
+
+        linhas = [["Data", "Descrição", "Categoria", "Conta", "Valor"]]
+        for t in qs:
+            sinal = "+" if t.type == "R" else "-"
+            linhas.append([
+                f"{t.date:%d/%m/%Y}",
+                Paragraph(escape(t.description), styles["BodyText"]),
+                Paragraph(escape(t.category.name), styles["BodyText"]),
+                Paragraph(escape(t.account.name), styles["BodyText"]),
+                f"{sinal} {brl(t.value)}",
+            ])
+        tabela = Table(linhas, colWidths=[2.3 * cm, 6 * cm, 3.5 * cm, 3.2 * cm, 3 * cm], repeatRows=1)
+        tabela.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1f2937")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 9),
+            ("ALIGN", (4, 0), (4, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f3f4f6")]),
+            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#d1d5db")),
+        ]))
+        elementos.append(tabela)
+        if len(linhas) == 1:
+            elementos.append(Spacer(1, 0.3 * cm))
+            elementos.append(Paragraph("Nenhuma transação encontrada para os filtros informados.", styles["Italic"]))
+
+        elementos.append(Spacer(1, 0.6 * cm))
+        elementos.append(Paragraph(f"Total de receitas: {brl(receitas)}", styles["Normal"]))
+        elementos.append(Paragraph(f"Total de despesas: {brl(despesas)}", styles["Normal"]))
+        elementos.append(Paragraph(f"<b>Saldo do período: {brl(receitas - despesas)}</b>", styles["Normal"]))
+
+        doc.build(elementos)
+        return response
 
 
 #UpdateView edita uma transação existente do workspace ativo

@@ -12,9 +12,14 @@
       Movimentações financeiras do espaço <strong>{{ active_workspace.name }}</strong>
     </p>
   </div>
-  <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary">
-    <i class="bi bi-plus-lg me-1"></i> Nova Transação
-  </a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'finances:statement_pdf' %}{% if querystring %}?{{ querystring }}{% endif %}" class="btn btn-ff-ghost">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Baixar PDF
+    </a>
+    <a href="{% url 'finances:transaction_create' %}" class="btn btn-ff-primary">
+      <i class="bi bi-plus-lg me-1"></i> Nova Transação
+    </a>
+  </div>
 </div>
 
 <!-- Filtros do extrato -->
